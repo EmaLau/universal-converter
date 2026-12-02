@@ -31,6 +31,7 @@ import shutil
 import tempfile
 import zipfile
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
@@ -135,93 +136,45 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "?"
 
 
-def create_app(settings: Settings | None = None, graph: Graph | None = None,
-               pdf_tools: dict[str, pdftools.PdfTool] | None = None) -> FastAPI:
-    settings = settings or Settings.from_env()
-    transcriber = Transcriber(settings.whisper_url, settings.whisper_model, settings.whisper_api_key) \
-        if settings.whisper_url else None
-    graph = graph or default_graph(settings.disabled, transcriber)
-    pdf_tools = pdftools.available_tools() if pdf_tools is None else pdf_tools
-    manager = JobManager(settings, graph)
-    manager.pdf_tools = pdf_tools
-    keys = apikeys.KeyStore(settings.keys_dir, settings.admin_password, settings.require_key, settings.admin_login)
-    set_file_size_limit(settings.max_output_bytes)
-    set_memory_limit(settings.tool_memory_bytes)
-    tools.configure(settings.auto_ocr, settings.ocr_lang)
-    csp_page = ("default-src 'self'; script-src 'self' " + _inline_hashes("index.html", "admin.html", "docs-it.html", "docs-en.html") +
-                "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; "
-                "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+@dataclass
+class AppContext:
+    """Oggetti condivisi dalle route di un'app: impostazioni, grafo, lavori, chiavi e strumenti PDF."""
+    settings: Settings
+    graph: Graph
+    manager: JobManager
+    keys: apikeys.KeyStore
+    pdf_tools: dict
 
-    @asynccontextmanager
-    async def lifespan(_: FastAPI):
-        await manager.start()
-        yield
-        await manager.stop()
-        keys.flush()  # salva l'"ultimo uso" delle chiavi rimasto in memoria
-
-    app = FastAPI(title="Universal Converter", version=__version__, description=API_DOC, lifespan=lifespan,
-                  docs_url="/apidocs", redoc_url=None, openapi_url="/apidocs/openapi.json")
-    app.state.manager = manager
-    app.state.keys = keys
-    api = {"dependencies": [Security(apikeys.header_scheme)], "tags": ["Conversioni"]}
-
-    def security_headers(request: Request, resp):
-        h = resp.headers
-        path = request.url.path
-        h["Content-Security-Policy"] = (CSP_DOCS if path == "/apidocs" else
-                                        CSP_PREVIEW if path.endswith("/preview") else csp_page)
-        h["X-Content-Type-Options"] = "nosniff"
-        h["X-Frame-Options"] = "DENY"
-        h["Referrer-Policy"] = "no-referrer"
-        h["Cross-Origin-Opener-Policy"] = "same-origin"
-        h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-        return resp
-
+    @staticmethod
     def lang_of(request: Request) -> str:
         return i18n.pick(request.headers.get("accept-language"))
 
-    def error_response(request: Request, exc: JobError) -> JSONResponse:
-        lg = lang_of(request)
+    def error_response(self, request: Request, exc: JobError) -> JSONResponse:
+        lg = self.lang_of(request)
         return JSONResponse({"detail": i18n.t(str(exc), lg)}, status_code=exc.status, headers={"Content-Language": lg})
 
-    def job_args(request: Request, callback_url: str) -> dict:
+    def job_args(self, request: Request, callback_url: str) -> dict:
         """Chiave che fa la richiesta (con i suoi limiti), lingua e webhook per un nuovo lavoro."""
         kid = getattr(request.state, "key_id", "")
         try:
-            cb = webhooks.check_url(callback_url, settings.webhook_hosts)
+            cb = webhooks.check_url(callback_url, self.settings.webhook_hosts)
         except ValueError as e:
             raise JobError(400, str(e)) from None
-        return {"key_id": kid, "limits": keys.limits(kid) if kid else None, "callback_url": cb,
-                "lang": lang_of(request)}
+        return {"key_id": kid, "limits": self.keys.limits(kid) if kid else None, "callback_url": cb,
+                "lang": self.lang_of(request)}
 
-    def public(request: Request, job) -> dict:
+    def public(self, request: Request, job) -> dict:
         """Stato del lavoro, con errore, passaggio e nota nella lingua della richiesta."""
-        d, lg = manager.public(job), lang_of(request)
+        d, lg = self.manager.public(job), self.lang_of(request)
         for k in ("error", "step", "note"):
             if d.get(k):
                 d[k] = i18n.t(d[k], lg)
         return d
 
-    @app.exception_handler(JobError)
-    async def job_error(request: Request, exc: JobError):
-        return error_response(request, exc)
 
-    @app.middleware("http")
-    async def guard(request: Request, call_next):
-        """Richieste da altri siti, chiave e permessi (prima di ricevere il file), intestazioni di sicurezza."""
-        try:
-            if cross_site(request):
-                raise JobError(403, "Richiesta inviata da un altro sito")
-            perm = apikeys.permission_for(request.method, request.url.path)
-            if perm:
-                key = request.headers.get("apikey")
-                if key:
-                    request.state.key_id = keys.check_key(key, perm)
-                elif keys.require_key and not keys.verify("session", request.cookies.get(apikeys.SESSION_COOKIE)):
-                    raise JobError(401, "Serve una chiave API nell'intestazione 'apikey'")
-        except JobError as e:
-            return security_headers(request, error_response(request, e))
-        return security_headers(request, await call_next(request))
+def _add_page_routes(app: FastAPI, ctx: AppContext) -> None:
+    """Pagine, file statici, metriche e stato del servizio."""
+    settings, manager, keys = ctx.settings, ctx.manager, ctx.keys
 
     # ------------------------------------------------------------ pagine
 
@@ -297,6 +250,13 @@ def create_app(settings: Settings | None = None, graph: Graph | None = None,
     async def healthz():
         """Stato del servizio e programmi di conversione installati: non richiede la chiave."""
         return {"ok": True, "version": __version__, **manager.stats(), "programs": programs()}
+
+
+def _add_api_routes(app: FastAPI, ctx: AppContext) -> None:
+    """API delle conversioni, degli strumenti PDF e dei lavori."""
+    settings, graph, manager, keys, pdf_tools = ctx.settings, ctx.graph, ctx.manager, ctx.keys, ctx.pdf_tools
+    lang_of, job_args, public = ctx.lang_of, ctx.job_args, ctx.public
+    api = {"dependencies": [Security(apikeys.header_scheme)], "tags": ["Conversioni"]}
 
     # ------------------------------------------------------------ API
 
@@ -446,6 +406,11 @@ def create_app(settings: Settings | None = None, graph: Graph | None = None,
         manager.drop(manager.get(job_id))
         return {"ok": True}
 
+
+def _add_admin_routes(app: FastAPI, ctx: AppContext) -> None:
+    """Area admin: accesso, impostazioni e chiavi API."""
+    manager, keys = ctx.manager, ctx.keys
+
     # ------------------------------------------------------------ area admin (chiavi API)
 
     def admin_only(request: Request, write: bool = False):
@@ -522,4 +487,72 @@ def create_app(settings: Settings | None = None, graph: Graph | None = None,
         keys.delete(kid)
         return {"ok": True}
 
+
+def create_app(settings: Settings | None = None, graph: Graph | None = None,
+               pdf_tools: dict[str, pdftools.PdfTool] | None = None) -> FastAPI:
+    settings = settings or Settings.from_env()
+    transcriber = Transcriber(settings.whisper_url, settings.whisper_model, settings.whisper_api_key) \
+        if settings.whisper_url else None
+    graph = graph or default_graph(settings.disabled, transcriber)
+    pdf_tools = pdftools.available_tools() if pdf_tools is None else pdf_tools
+    manager = JobManager(settings, graph)
+    manager.pdf_tools = pdf_tools
+    keys = apikeys.KeyStore(settings.keys_dir, settings.admin_password, settings.require_key, settings.admin_login)
+    set_file_size_limit(settings.max_output_bytes)
+    set_memory_limit(settings.tool_memory_bytes)
+    tools.configure(settings.auto_ocr, settings.ocr_lang)
+    csp_page = ("default-src 'self'; script-src 'self' " + _inline_hashes("index.html", "admin.html", "docs-it.html", "docs-en.html") +
+                "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; "
+                "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        await manager.start()
+        yield
+        await manager.stop()
+        keys.flush()  # salva l'"ultimo uso" delle chiavi rimasto in memoria
+
+    app = FastAPI(title="Universal Converter", version=__version__, description=API_DOC, lifespan=lifespan,
+                  docs_url="/apidocs", redoc_url=None, openapi_url="/apidocs/openapi.json")
+    app.state.manager = manager
+    app.state.keys = keys
+    ctx = AppContext(settings, graph, manager, keys, pdf_tools)
+    error_response = ctx.error_response
+
+    def security_headers(request: Request, resp):
+        h = resp.headers
+        path = request.url.path
+        h["Content-Security-Policy"] = (CSP_DOCS if path == "/apidocs" else
+                                        CSP_PREVIEW if path.endswith("/preview") else csp_page)
+        h["X-Content-Type-Options"] = "nosniff"
+        h["X-Frame-Options"] = "DENY"
+        h["Referrer-Policy"] = "no-referrer"
+        h["Cross-Origin-Opener-Policy"] = "same-origin"
+        h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        return resp
+
+    @app.exception_handler(JobError)
+    async def job_error(request: Request, exc: JobError):
+        return error_response(request, exc)
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        """Richieste da altri siti, chiave e permessi (prima di ricevere il file), intestazioni di sicurezza."""
+        try:
+            if cross_site(request):
+                raise JobError(403, "Richiesta inviata da un altro sito")
+            perm = apikeys.permission_for(request.method, request.url.path)
+            if perm:
+                key = request.headers.get("apikey")
+                if key:
+                    request.state.key_id = keys.check_key(key, perm)
+                elif keys.require_key and not keys.verify("session", request.cookies.get(apikeys.SESSION_COOKIE)):
+                    raise JobError(401, "Serve una chiave API nell'intestazione 'apikey'")
+        except JobError as e:
+            return security_headers(request, error_response(request, e))
+        return security_headers(request, await call_next(request))
+
+    _add_page_routes(app, ctx)
+    _add_api_routes(app, ctx)
+    _add_admin_routes(app, ctx)
     return app
