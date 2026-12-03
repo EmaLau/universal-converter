@@ -1,6 +1,7 @@
 """Strumenti PDF: intervalli di pagine, opzioni, API e (se qpdf/Ghostscript/Poppler sono installati) prove vere."""
 import asyncio
 import shutil
+import subprocess
 import time
 import zipfile
 from pathlib import Path
@@ -211,6 +212,62 @@ def test_real_qpdf_tools(tmp_path, pdfs):
 def test_real_compress(tmp_path, pdfs):
     job, out, name = run_tool("compress", tmp_path, pdfs[:1], {"level": "high"})
     assert name == "prova-compresso.pdf" and out.stat().st_size > 0 and job.note
+
+
+def mono_scan_pdf(pages: int = 3) -> bytes:
+    """Pagine A4 come una scansione in bianco e nero: immagine 1 bit a 300 dpi, senza librerie esterne."""
+    import random
+    import zlib
+    w, h = 2480, 3508
+    rnd = random.Random(7)
+    # 40 "glifi" di 3 byte x 30 righe fatti di tratti: messi in fila sembrano righe di testo stampato
+    glyphs = [[bytes(rnd.choice((0x00, 0x0f, 0xf0, 0x3c, 0xc3, 0xff, 0xff)) for _ in range(3)) for _ in range(30)]
+              for _ in range(40)]
+    objs = ["<< /Type /Catalog /Pages 2 0 R >>", ""]
+    kids = []
+    for n in range(pages):
+        rows = bytearray(b"\xff" * (w // 8) * h)
+        for line in range(200, 3300, 50):
+            text = [rnd.randrange(41) for _ in range(85)]  # 40 = spazio
+            for r in range(30):
+                at = (line + r) * (w // 8) + 25
+                rows[at:at + 255] = b"".join(b"\xff\xff\xff" if g == 40 else glyphs[g][r] for g in text)
+        data = zlib.compress(bytes(rows), 9)
+        page, content, img = 3 + 3 * n, 4 + 3 * n, 5 + 3 * n
+        kids.append(f"{page} 0 R")
+        objs.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents {content} 0 R "
+                    f"/Resources << /XObject << /Im0 {img} 0 R >> >> >>")
+        stream = "q 595 0 0 842 0 0 cm /Im0 Do Q"
+        objs.append(f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream")
+        objs.append((f"<< /Type /XObject /Subtype /Image /Width {w} /Height {h} /BitsPerComponent 1 "
+                     f"/ColorSpace /DeviceGray /Filter /FlateDecode /Length {len(data)} >>\nstream\n").encode()
+                    + data + b"\nendstream")
+    objs[1] = f"<< /Type /Pages /Kids [{' '.join(kids)}] /Count {pages} >>"
+    out, offsets = b"%PDF-1.4\n", []
+    for i, body in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n".encode() + (body if isinstance(body, bytes) else body.encode()) + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
+    out += b"".join(f"{o:010d} 00000 n \n".encode() for o in offsets)
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return out
+
+
+@needs("gs")
+def test_compress_mono_scan(tmp_path):
+    """Le scansioni 1 bit restavano a 300 dpi a ogni livello: il file non calava mai (Tanenbaum, 119 MB)."""
+    raw, src = tmp_path / "raw.pdf", tmp_path / "scan.pdf"
+    raw.write_bytes(mono_scan_pdf())
+    # come uno scanner: stesse immagini a 300 dpi, ricodificate in CCITT G4 da Ghostscript
+    subprocess.run(["gs", "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-sDEVICE=pdfwrite", "-dDownsampleMonoImages=false",
+                    f"-sOutputFile={src}", str(raw)], check=True)
+    sizes = {}
+    for level in ("low", "medium", "high"):
+        _, out, _ = run_tool("compress", tmp_path, [src], {"level": level})
+        assert out.read_bytes().startswith(b"%PDF")
+        sizes[level] = out.stat().st_size
+    assert sizes["high"] < sizes["medium"] < sizes["low"] * 0.7, sizes
 
 
 @needs("ocrmypdf", "tesseract")

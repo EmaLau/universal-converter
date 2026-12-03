@@ -132,6 +132,10 @@ async def rotate(job: Job, inputs: list[Path], opts: dict, wd: Path) -> tuple[Pa
 
 
 COMPRESS_LEVELS = {"low": "/printer", "medium": "/ebook", "high": "/screen"}
+# Scansioni in bianco e nero (1 bit, di solito CCITT G4 a 300 dpi): i preset di Ghostscript le lasciano a 300 dpi
+# o piu', e il file non cala mai. Ghostscript abbassa la risoluzione solo se il rapporto supera 1,5
+# (300 -> 200 non basta), quindi i valori sono 150 e 100: il testo resta leggibile, il file pesa meta' o meno.
+COMPRESS_MONO_DPI = {"low": 300, "medium": 150, "high": 100}
 
 
 async def compress(job: Job, inputs: list[Path], opts: dict, wd: Path) -> tuple[Path, str]:
@@ -139,7 +143,9 @@ async def compress(job: Job, inputs: list[Path], opts: dict, wd: Path) -> tuple[
     src, out = inputs[0], wd / "out.pdf"
     await run(["gs", "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-sDEVICE=pdfwrite", "-dCompatibilityLevel=1.6",
                f"-dPDFSETTINGS={COMPRESS_LEVELS[opts['level']]}", "-dDetectDuplicateImages=true",
-               "-dCompressFonts=true", f"-sOutputFile={out}", str(src)], timeout=3600)
+               "-dCompressFonts=true", "-dDownsampleMonoImages=true",
+               f"-dMonoImageResolution={COMPRESS_MONO_DPI[opts['level']]}", f"-sOutputFile={out}", str(src)],
+              timeout=3600)
     before, after = src.stat().st_size, out.stat().st_size if out.exists() else 0
     if not after or after >= before:
         shutil.copy(src, out)

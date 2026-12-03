@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Compress PDF now shrinks black-and-white scans.** Scanned books saved as 1-bit images (CCITT G4 at 300 dpi)
+  stayed at 300 dpi at every level, because Ghostscript's presets keep monochrome images at 300 dpi or more: the
+  result was never smaller and the original came back (*the PDF was already compressed*). Monochrome images now go
+  to 300 dpi (low), 150 dpi (medium) or 100 dpi (high): a 448-page scanned textbook drops by about 58% at medium.
+
 ## [2.6.2] - 2026-11-22
 
 ### Fixed
