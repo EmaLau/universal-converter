@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.6.3] - 2026-12-03
+
 ### Fixed
 - **Compress PDF now shrinks black-and-white scans.** Scanned books saved as 1-bit images (CCITT G4 at 300 dpi)
   stayed at 300 dpi at every level, because Ghostscript's presets keep monochrome images at 300 dpi or more: the
@@ -209,7 +211,8 @@ All notable changes to this project are documented here. The format follows
 First public release: about 200 formats and more than 3,000 combinations with chained conversions, web page,
 JSON API, Nextcloud app "Converti in" and automatic PDFs for Nextcloud.
 
-[Unreleased]: https://github.com/EmaLau/universal-converter/compare/v2.6.2...HEAD
+[Unreleased]: https://github.com/EmaLau/universal-converter/compare/v2.6.3...HEAD
+[2.6.3]: https://github.com/EmaLau/universal-converter/compare/v2.6.2...v2.6.3
 [2.6.2]: https://github.com/EmaLau/universal-converter/compare/v2.6.1...v2.6.2
 [2.6.1]: https://github.com/EmaLau/universal-converter/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/EmaLau/universal-converter/compare/v2.5.0...v2.6.0
