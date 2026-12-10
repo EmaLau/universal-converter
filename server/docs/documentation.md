@@ -185,15 +185,15 @@ The `jobs` folder is emptied at startup: jobs live only in memory, so those from
 
 # Using the web page
 
-The main page shows a grid of ready-made **tools** ("Word in PDF", "HEIC in JPG", "JSON in Excel"…), which can be filtered by category, plus the **Qualsiasi formato** ("Any format") tool.
+The main page opens on the upload box: add a file of any format and choose what to convert it to. Below there are the ready-made **tools** ("Word to PDF", "HEIC to JPG", "JSON to Excel"…): a few featured ones, then all the others by category or with the search field.
 
-1. Pick a tool, or **Qualsiasi formato**.
-2. Select one or more files, or drag them onto the page.
-3. Choose the target format for each file. With several files, the **Converti tutti in** ("Convert all to") menu at the bottom sets the same format for all of them.
-4. Press **Converti** ("Convert"). Each file shows the upload, its position in the queue, the current step and, for audio, video and ebooks, the percentage.
+1. Choose one or more files, or drag them anywhere on the page. To start from a tool, pick it first.
+2. The list of files opens, with the options (closed until you need them) below it.
+3. Choose the target format for each file. With several files, the **Converti tutti in** ("Convert all to") menu above the list sets the same format for all of them.
+4. Press **Converti** ("Convert"). Each file shows the upload, its position in the queue, the current step and, for audio, video and ebooks, the percentage. **Annulla** ("Cancel") stops it, on the server too, and leaves the file ready to convert again.
 5. When a file is ready, **Scarica** ("Download") appears; with several files ready, also **Scarica tutti** ("Download all").
 
-Below the grid, **Tutti i formati supportati** ("All supported formats") lists every possible target for each source format.
+Below the tools, **Tutti i formati supportati** ("All supported formats") lists every possible target for each source format.
 
 Notes:
 

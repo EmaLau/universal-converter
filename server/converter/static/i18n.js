@@ -9,7 +9,7 @@ const UC_I18N = (() => {
   const EN = {
     // intestazione e home
     "Convertitore": "Converter", "Documentazione": "Documentation", "Documentazione API": "API docs",
-    "Tutti gli strumenti": "All tools", "🔒 Tutto in locale": "🔒 Runs locally",
+    "Tutti gli strumenti": "All tools",
     "I file vengono elaborati su questo server e cancellati dopo qualche ora": "Files are processed on this server and deleted after a few hours",
     "Converti qualsiasi file": "Convert any file",
     "Documenti, fogli di calcolo, presentazioni, immagini, audio, video, sottotitoli, ebook, dati, font e archivi, più gli strumenti per i PDF. Niente cloud: tutto avviene sul tuo server.":
@@ -64,7 +64,7 @@ const UC_I18N = (() => {
     "Altri strumenti PDF in Plico": "More PDF tools in Plico",
     "Firma, oscura, proteggi, filigrana, PDF/A, confronta e altro": "Sign, redact, protect, watermark, PDF/A, compare and more",
     // area di lavoro
-    "← Tutti gli strumenti": "← All tools", "Converti file": "Convert files", "Seleziona i file": "Select files",
+    "← Tutti gli strumenti": "← All tools",
     "oppure trascinali qui": "or drop them here",
     "Carica uno o più file, poi scegli il formato di arrivo per ciascuno.": "Upload one or more files, then choose the target format for each.",
     "Converti tutti in": "Convert all to", "Scarica tutti": "Download all", "Converti": "Convert", "(diversi)": "(mixed)",
@@ -98,6 +98,23 @@ const UC_I18N = (() => {
     "Puoi anche incollare (⌘V / Ctrl+V) un file, un'immagine, un testo o un indirizzo.": "You can also paste (⌘V / Ctrl+V) a file, an image, some text or an address.",
     "Download dall'indirizzo…": "Downloading from the address…", "Anteprima": "Preview", "Chiudi anteprima": "Close preview",
     "Preparazione dell'anteprima…": "Preparing the preview…", "Anteprima non disponibile per questo file": "No preview for this file",
+    // pagina ridisegnata: caricamento in apertura, ricerca, stato nella barra in basso
+    "Guida": "Docs", "Lingua": "Language", "Strumenti": "Tools", "Categorie": "Categories", "Carica i file": "Add files",
+    "In evidenza": "Featured", "Documenti": "Documents", "Immagini": "Images", "Altro": "Other",
+    "Cerca uno strumento": "Search for a tool", "Cerca: word, heic, mp3…": "Search: word, heic, mp3…",
+    "Nessuno strumento trovato. Puoi caricare il file comunque: il formato si sceglie dopo.": "No tool found. You can add the file anyway: you choose the format later.",
+    "Documenti, immagini, audio, video, ebook e altro, più gli strumenti per i PDF. Niente cloud: tutto avviene sul tuo server.":
+      "Documents, images, audio, video, ebooks and more, plus PDF tools. No cloud: everything happens on your own server.",
+    "Converti i file": "Convert files", "Scegli il formato di arrivo di ogni file.": "Choose the target format of each file.",
+    "I risultati compaiono qui appena sono pronti.": "Results appear here as soon as they are ready.",
+    "I risultati restano sul server per qualche ora.": "Results stay on the server for a few hours.",
+    "I file restano su questo server e si cancellano dopo qualche ora.": "Files stay on this server and are deleted after a few hours.",
+    "Scegli i file": "Choose files", "Indirizzo web": "Web address", "Aggiungi altri file": "Add more files",
+    "Trascina qui i tuoi file": "Drop your files here", "Scegli cosa convertire": "Choose what to convert",
+    "Anche cartelle. Puoi incollare (⌘V o Ctrl+V) file, testo o un indirizzo.": "Folders too. You can paste (⌘V or Ctrl+V) files, text or an address.",
+    "Anche intere cartelle di PDF.": "Whole folders of PDFs too.", "Foto, documenti, audio o video.": "Photos, documents, audio or video.",
+    "Facoltative": "Optional", "Svuota": "Clear", "Converti altri": "Convert more", "Caricamento…": "Uploading…",
+    "Servono almeno 2 PDF": "Add at least 2 PDFs", "File pronto": "File ready",
     // opzioni di conversione e preset
     "Preset": "Preset", "— nessuno —": "— none —", "Predefiniti": "Built-in", "I miei preset": "My presets",
     "Nome del preset": "Preset name", "Salva": "Save", "Annulla": "Cancel", "Salva come preset": "Save as preset",
@@ -141,7 +158,11 @@ const UC_I18N = (() => {
     [/^([A-Z0-9.]+) \(stesso formato\)$/, "$1 (same format)"],
     [/^Ogni file in (.+)$/, "Every file to $1"],
     [/^Errore: (.*)$/s, "Error: $1"], [/^Errore (\d+)$/, "Error $1"],
-    [/^Pronto: (.*)$/s, "Ready: $1"], [/^Caricamento (\d+)%$/, "Uploading $1%"],
+    [/^1 file$/, "1 file"], [/^(\d+) file$/, "$1 files"], [/^(\d+) file pronti$/, "$1 files ready"], [/^(\d+) di (\d+) pronti$/, "$1 of $2 ready"],
+    [/^(\d+) pront[oi], (\d+) error[ei]$/, m => `${m[1]} ready, ${m[2]} ${m[2] === "1" ? "error" : "errors"}`],
+    [/^I file restano su questo server e si cancellano dopo ([\d.]+) ore\.$/, "Files stay on this server and are deleted after $1 hours."],
+    [/^I risultati restano sul server per ([\d.]+) ore\.$/, "Results stay on the server for $1 hours."],
+    [/^Pronto · (.*)$/s, "Ready · $1"], [/^Caricamento (\d+)%$/, "Uploading $1%"],
     [/^In coda \(posizione (\d+)\)…$/, "Queued (position $1)…"],
     [/^file troppo grande \(massimo (.+)\)$/, "file too large (maximum $1)"],
     [/^I file vengono elaborati su questo server e cancellati dopo (\d+) ore$/, "Files are processed on this server and deleted after $1 hours"],

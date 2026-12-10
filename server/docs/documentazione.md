@@ -181,15 +181,15 @@ All'avvio la cartella `jobs` viene svuotata: i lavori vivono solo in memoria, qu
 
 # Uso della pagina web
 
-La pagina principale mostra una griglia di **strumenti** pronti ("Word in PDF", "HEIC in JPG", "JSON in Excel"…), filtrabili per categoria, più lo strumento **Qualsiasi formato**.
+La pagina principale si apre sul riquadro di caricamento: aggiungi un file di qualsiasi formato e scegli in cosa convertirlo. Sotto ci sono gli **strumenti** pronti ("Word in PDF", "HEIC in JPG", "JSON in Excel"…): alcuni in evidenza, gli altri per categoria o con la ricerca.
 
-1. Scegli uno strumento, oppure **Qualsiasi formato**.
-2. Seleziona uno o più file, oppure trascinali nella pagina.
-3. Per ogni file scegli il formato di arrivo. Con più file, il menu in basso **Converti tutti in** imposta lo stesso formato per tutti.
-4. Premi **Converti**. Ogni file mostra caricamento, posizione in coda, passaggio in corso e, per audio, video ed ebook, la percentuale.
+1. Scegli uno o più file, oppure trascinali in qualsiasi punto della pagina. Per partire da uno strumento, sceglilo prima.
+2. Si apre la lista dei file, con sotto le opzioni (chiuse finché non servono).
+3. Per ogni file scegli il formato di arrivo. Con più file, il menu sopra la lista **Converti tutti in** imposta lo stesso formato per tutti.
+4. Premi **Converti**. Ogni file mostra caricamento, posizione in coda, passaggio in corso e, per audio, video ed ebook, la percentuale. **Annulla** lo ferma, anche sul server, e lascia il file pronto da riconvertire.
 5. Quando un file è pronto compare **Scarica**; con più file pronti anche **Scarica tutti**.
 
-Sotto la griglia, **Tutti i formati supportati** elenca per ogni formato di partenza tutte le destinazioni possibili.
+Sotto gli strumenti, **Tutti i formati supportati** elenca per ogni formato di partenza tutte le destinazioni possibili.
 
 Note:
 

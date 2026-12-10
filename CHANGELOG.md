@@ -5,6 +5,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Cancel** button on every upload and conversion: it stops the job on the server and leaves the file ready to retry.
+- **Search** among the tools (by name or format), and files can be dropped, pasted or chosen right from the home page.
+
+### Changed
+- **Redesigned web page**, following Apple's Human Interface Guidelines: the upload box comes first, with a few
+  featured tools below and the rest by category; files are one list, options stay closed until needed, and the next
+  action is in a bar at the bottom. States are told by shape as well as colour, small labels have more contrast, and
+  controls are at least 44 px high on phones.
+- Progress updates no longer redraw the whole list: keyboard focus, open menus and playing previews are kept.
+
+### Fixed
+- A file pasted on the home page was added and then lost while the work area opened.
+
 ## [2.6.3] - 2026-12-03
 
 ### Fixed
