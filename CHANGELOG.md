@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-10
+
 ### Added
 - **Cancel** button on every upload and conversion: it stops the job on the server and leaves the file ready to retry.
 - **Search** among the tools (by name or format), and files can be dropped, pasted or chosen right from the home page.
@@ -225,7 +227,8 @@ All notable changes to this project are documented here. The format follows
 First public release: about 200 formats and more than 3,000 combinations with chained conversions, web page,
 JSON API, Nextcloud app "Converti in" and automatic PDFs for Nextcloud.
 
-[Unreleased]: https://github.com/EmaLau/universal-converter/compare/v2.6.3...HEAD
+[Unreleased]: https://github.com/EmaLau/universal-converter/compare/v2.7.0...HEAD
+[2.7.0]: https://github.com/EmaLau/universal-converter/compare/v2.6.3...v2.7.0
 [2.6.3]: https://github.com/EmaLau/universal-converter/compare/v2.6.2...v2.6.3
 [2.6.2]: https://github.com/EmaLau/universal-converter/compare/v2.6.1...v2.6.2
 [2.6.1]: https://github.com/EmaLau/universal-converter/compare/v2.6.0...v2.6.1
