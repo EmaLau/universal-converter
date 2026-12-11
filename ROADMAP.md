@@ -60,6 +60,11 @@ Universal Converter stays focused on **formats**; the advanced PDF tools (passwo
 - [x] Jobs that **survive a restart**, memory limit for Python converters, web page tests in a real browser, live
   Whisper test in CI.
 
+## Next
+
+- [ ] Use the `/metrics` data to choose what comes first.
+- [ ] **Faster Office conversions**: measure LibreOffice's start-up time and, if it matters, keep a process ready between jobs without weakening their isolation.
+
 ## Later
 
 - Watched folder and automatic rules in Nextcloud, notifications when a long conversion ends.
