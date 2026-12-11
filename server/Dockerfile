@@ -13,7 +13,7 @@ ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 PYTHONUNBUFFERED=1 PYTHONDONTWRI
 RUN apt-get update && apt-get install -y --no-install-recommends \
       python3 python3-pip python3-fastapi python3-uvicorn python3-img2pdf \
       libreoffice-nogui libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui libreoffice-draw-nogui \
-      ffmpeg imagemagick libheif-plugin-libde265 libheif-plugin-x265 libheif-plugin-aomenc libheif-plugin-dav1d \
+      ffmpeg imagemagick libheif-examples libheif-plugin-libde265 libheif-plugin-x265 libheif-plugin-aomenc libheif-plugin-dav1d \
       libraw-bin librsvg2-bin poppler-utils ghostscript qpdf pandoc calibre \
       ocrmypdf tesseract-ocr tesseract-ocr-ita tesseract-ocr-eng tesseract-ocr-osd pngquant unpaper \
       libarchive-tools 7zip xournalpp xvfb xauth \

@@ -332,9 +332,26 @@ async def imagemagick(job: Job, inp: Path, out_ext: str, wd: Path) -> Path:
         args += ["-background", "white", "-alpha", "remove", "-alpha", "off"]
     if out_ext == "ico":
         args += ["-resize", "256x256>", "-define", "icon:auto-resize=256,128,64,48,32,16"]
+    if out_ext == "png":  # il livello predefinito impiega 4 volte tanto per file piu' piccoli solo del 10%
+        args += ["-define", "png:compression-level=4"]
+    if out_ext == "heic" and shutil.which("heif-enc"):
+        return await heic_encode(args, out, o.get("quality", 90), wd)
     if out_ext in ("jpg", "webp", "heic", "avif", "jxl"):
         args += ["-quality", str(o.get("quality", 90))]
     await run(args + [str(out)], timeout=900)
+    return out
+
+
+async def heic_encode(magick: list[str], out: Path, quality: int, wd: Path) -> Path:
+    """HEIC con heif-enc: ImageMagick usa sempre il preset "slow" di x265 su un solo core (12 s per 12 MP).
+
+    ImageMagick prepara un PNG provvisorio gia' ruotato e ridimensionato, con metadati e profilo colore.
+    """
+    flat = wd / "heic.png"
+    await run([*magick, "-depth", "8", "-define", "png:compression-level=1", str(flat)], timeout=900)
+    await run(["heif-enc", "-q", str(quality), "-p", "preset=medium", "-p", "x265:pools=4", "-o", str(out), str(flat)],
+              timeout=900)
+    flat.unlink()
     return out
 
 
