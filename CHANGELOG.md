@@ -5,6 +5,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Leading zeros are kept in Excel**: postcodes, phone numbers and other codes (`00118`) stay text in PDF tables and
+  in CSV to spreadsheet conversions; numbers with more than 15 digits are no longer rounded.
+- **CSV files saved by Excel in Windows-1252 or UTF-16** are read correctly: they were refused, or converted with
+  broken accented letters. The separator is taken from the first line, so decimal commas no longer confuse it, and
+  CSV to Markdown accepts semicolons.
+- **CSV columns with the same name** are renamed (`a`, `a (2)`) instead of silently losing the first one; cells
+  without a header get a name too.
+
 ## [2.7.0] - 2026-12-10
 
 ### Added

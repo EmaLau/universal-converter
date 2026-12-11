@@ -1,5 +1,6 @@
 from converter.graph import default_graph, is_sensible
-from converter.tools import csv_separator, ffmpeg_attempts
+from converter.csvio import separator
+from converter.tools import ffmpeg_attempts
 
 
 def tools_of(plan):
@@ -48,9 +49,9 @@ def test_payload_contains_aliases():
 
 
 def test_csv_separator():
-    assert csv_separator("a;b;c\n1;2;3", "csv") == 59
-    assert csv_separator("a,b\n1,2", "csv") == 44
-    assert csv_separator("a,b", "tsv") == 9
+    assert separator("a;b;c\n1;2;3", "csv") == ';'
+    assert separator("a,b\n1,2", "csv") == ','
+    assert separator("a,b", "tsv") == '\t'
 
 
 def test_ffmpeg_attempts_copy_first_when_possible():

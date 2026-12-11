@@ -109,6 +109,8 @@ _EN: list[tuple[str, str]] = [
     (r"nessuna tabella trovata nel PDF \(se è una scansione, prima usa OCR PDF\)",
      "no tables found in the PDF (if it is a scan, run OCR PDF first)"),
     (r"1 tabella trovata", "1 table found"),
+    (r"alcune colonne avevano lo stesso nome o nessuno: sono state rinominate",
+     "some columns had the same name or none: they were renamed"),
     (r"PDF danneggiato o non leggibile", "damaged or unreadable PDF"),
     (r"era una scansione: testo riconosciuto con l'OCR", "it was a scan: text recognised with OCR"),
     (r"OCR della scansione \((.*)\)", r"OCR of the scan (\1)"),

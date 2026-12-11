@@ -10,13 +10,13 @@ from __future__ import annotations
 
 import asyncio
 import csv
-import io
 import json
 import re
 import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from . import csvio
 from .formats import category, ext_of
 from .runner import ConvError, run, single_output, zip_many
 
@@ -65,11 +65,13 @@ LO_FILTERS_BY_KIND = {
 }
 
 
-def csv_separator(sample: str, ext: str) -> int:
-    """Codice ASCII del separatore piu' probabile: tab, punto e virgola o virgola."""
-    if ext == "tsv" or sample.count("\t") > max(sample.count(";"), sample.count(",")):
-        return 9
-    return 59 if sample.count(";") > sample.count(",") else 44
+async def prepare_csv(inp: Path, wd: Path, comma: bool = False) -> tuple[Path, str, list[int]]:
+    """CSV/TSV in UTF-8, con il suo separatore e le colonne di codici (vedi csvio.py)."""
+    ext = ext_of(inp.name)
+    try:
+        return await asyncio.to_thread(csvio.prepare, inp, ext, wd, comma)
+    except (UnicodeError, csv.Error) as e:
+        raise ConvError(f"file {ext.upper()} non valido: {e}") from None
 
 
 async def libreoffice(job: Job, inp: Path, out_ext: str, wd: Path, infilter: str | None = None) -> Path:
@@ -81,9 +83,9 @@ async def libreoffice(job: Job, inp: Path, out_ext: str, wd: Path, infilter: str
     if infilter:
         cmd.append(f"--infilter={infilter}")
     elif src in ("csv", "tsv"):
-        with inp.open("rb") as fh:
-            sample = fh.read(65536).decode("utf-8", "replace")
-        cmd.append(f"--infilter=CSV:{csv_separator(sample, src)},34,76,1")
+        inp, sep, codes = await prepare_csv(inp, wd)
+        # colonne di codici (CAP, telefoni...) importate come testo: "2/2/5/2" = colonne 2 e 5, formato 2 (testo)
+        cmd.append(f"--infilter=CSV:{ord(sep)},34,76,1,{'/'.join(f'{c + 1}/2' for c in codes)}")
     lo_filter, produced = LO_FILTERS_BY_KIND.get((category(src), out_ext), (LO_FILTERS.get(out_ext), out_ext))
     all_sheets = category(src) == "Foglio di calcolo" and produced == "csv" and is_final(job, out_ext) \
         and src not in ("csv", "tsv")
@@ -639,6 +641,8 @@ async def pandoc(job: Job, inp: Path, out_ext: str, wd: Path) -> Path:
         if "data-orig=" in text:
             inp = wd / "article.html"
             inp.write_text(restore_image_urls(text), encoding="utf-8")
+    if ext_of(inp.name) in ("csv", "tsv"):
+        inp, _, _ = await prepare_csv(inp, wd, comma=True)
     await run(["pandoc", "-s", f"--resource-path={inp.parent}", "-f", PANDOC_READ[ext_of(inp.name)],
                "-t", PANDOC_WRITE[out_ext], "-o", str(out), str(inp)], timeout=600, env=NO_NETWORK)
     return out
@@ -658,10 +662,15 @@ async def archive(job: Job, inp: Path, out_ext: str, wd: Path) -> Path:
 
 
 # ------------------------------------------------------------------------------------------------- dati
-def load_data(path: Path, ext: str):
+def load_data(path: Path, ext: str, notes: list[str] | None = None):
     import tomllib
 
     import yaml
+    if ext in ("csv", "tsv"):
+        rows, renamed = csvio.read_records(csvio.decode(path.read_bytes()), ext)
+        if renamed and notes is not None:
+            notes.append(RENAMED_NOTE)
+        return rows
     text = path.read_text(encoding="utf-8-sig")
     if ext == "json":
         return json.loads(text)
@@ -671,9 +680,6 @@ def load_data(path: Path, ext: str):
         return docs[0] if len(docs) == 1 else docs
     if ext == "toml":
         return tomllib.loads(text)
-    if ext in ("csv", "tsv"):
-        sep = chr(csv_separator(text[:65536], ext))
-        return list(csv.DictReader(io.StringIO(text), delimiter=sep))
     raise ConvError(f"formato di dati sconosciuto: {ext}")
 
 
@@ -713,9 +719,12 @@ def dump_data(data, path: Path, ext: str) -> None:
         raise ConvError(f"non so scrivere {ext}")
 
 
-def convert_data(inp: Path, out: Path, src: str, dst: str) -> None:
+RENAMED_NOTE = "alcune colonne avevano lo stesso nome o nessuno: sono state rinominate"
+
+
+def convert_data(inp: Path, out: Path, src: str, dst: str, notes: list[str] | None = None) -> None:
     try:
-        data = load_data(inp, src)
+        data = load_data(inp, src, notes)
     except ConvError:
         raise
     except Exception as e:  # noqa: BLE001 - JSON/YAML/TOML/CSV non validi
@@ -725,7 +734,10 @@ def convert_data(inp: Path, out: Path, src: str, dst: str) -> None:
 
 async def data(job: Job, inp: Path, out_ext: str, wd: Path) -> Path:
     out = wd / f"out.{out_ext}"
-    await asyncio.to_thread(convert_data, inp, out, ext_of(inp.name), out_ext)
+    notes: list[str] = []
+    await asyncio.to_thread(convert_data, inp, out, ext_of(inp.name), out_ext, notes)
+    for note in notes:
+        add_note(job, note)
     return out
 
 

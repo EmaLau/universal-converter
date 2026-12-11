@@ -14,6 +14,13 @@ from __future__ import annotations
 import csv
 import json
 import sys
+from pathlib import Path
+
+if __package__:
+    from . import csvio
+else:  # avviato come programma: python3 pdftables.py ...
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import csvio
 
 NO_TABLES = 3
 UNREADABLE = 4
@@ -54,13 +61,18 @@ def write(tables: list[dict], kind: str, out: str) -> None:
     else:
         import xlsxwriter  # arriva con python-pptx
 
-        wb = xlsxwriter.Workbook(out, {"strings_to_numbers": True, "strings_to_formulas": False,
-                                       "strings_to_urls": False})
+        wb = xlsxwriter.Workbook(out, {"strings_to_formulas": False, "strings_to_urls": False})
         bold = wb.add_format({"bold": True})
         for t in tables:
             ws = wb.add_worksheet(f"p{t['page']} t{t['index']}"[:31])
+            codes = csvio.code_columns(t["rows"])  # CAP, telefoni...: testo, per non perdere gli zeri iniziali
             for r, row in enumerate(t["rows"]):
-                ws.write_row(r, 0, row, bold if r == 0 else None)
+                for c, v in enumerate(row):
+                    number = None if c in codes else csvio.as_number(v)
+                    if number is None:
+                        ws.write_string(r, c, v, bold if r == 0 else None)
+                    else:
+                        ws.write_number(r, c, number, bold if r == 0 else None)
             widths = [max((len(row[c]) for row in t["rows"] if c < len(row)), default=8) for c in
                       range(max(len(row) for row in t["rows"]))]
             for c, w in enumerate(widths):
