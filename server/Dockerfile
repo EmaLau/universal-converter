@@ -31,6 +31,10 @@ RUN groupadd -g "$GID" converter 2>/dev/null || true \
 
 # caratteri liberi al posto di Gill Sans, Century Gothic, Garamond, Segoe UI... (vedi fonts.conf)
 COPY fonts.conf /etc/fonts/conf.d/60-universal-converter.conf
+# Profilo iniziale di LibreOffice: ogni lavoro ne usa una copia, invece di crearne uno da zero
+RUN cd /tmp && echo x > x.txt \
+    && HOME=/tmp/h soffice -env:UserInstallation=file:///app/lo-profile --headless --norestore --convert-to pdf x.txt \
+    && test -s x.pdf && rm -rf /tmp/x.* /tmp/h && chmod -R a+rX /app/lo-profile
 COPY converter /app/converter
 COPY selftest.py fuzz.py /app/
 # Documentazione: dal Markdown alle pagine /docs, in italiano e in inglese

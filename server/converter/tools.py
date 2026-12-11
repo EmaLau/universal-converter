@@ -50,6 +50,7 @@ def configure(auto_ocr: bool = True, ocr_lang: str = "ita+eng") -> None:
     AUTO_OCR, OCR_LANG = auto_ocr, ocr_lang
 
 # ------------------------------------------------------------------------------------------- LibreOffice
+LO_TEMPLATE = Path("/app/lo-profile")  # vedi Dockerfile
 LO_FILTERS = {
     "pdf": "pdf", "docx": "docx:MS Word 2007 XML", "odt": "odt", "rtf": "rtf", "doc": "doc:MS Word 97",
     "txt": "txt:Text", "html": "html:XHTML Writer File:UTF8", "epub": "epub",
@@ -73,6 +74,8 @@ def csv_separator(sample: str, ext: str) -> int:
 
 async def libreoffice(job: Job, inp: Path, out_ext: str, wd: Path, infilter: str | None = None) -> Path:
     profile = job.dir / "lo-profile"  # profilo separato per lavoro: piu' istanze in parallelo
+    if LO_TEMPLATE.is_dir():  # profilo gia' pronto, creato con l'immagine: l'avvio non lo deve ricostruire
+        await asyncio.to_thread(shutil.copytree, LO_TEMPLATE, profile, dirs_exist_ok=True)
     cmd = ["soffice", f"-env:UserInstallation={profile.as_uri()}", "--headless", "--norestore", "--nolockcheck"]
     src = ext_of(inp.name)
     if infilter:
