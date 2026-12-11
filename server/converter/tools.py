@@ -666,7 +666,8 @@ def load_data(path: Path, ext: str):
     if ext == "json":
         return json.loads(text)
     if ext == "yaml":
-        docs = [d for d in yaml.safe_load_all(text)]
+        # libyaml (C) legge 5 volte piu' in fretta; senza, la versione in Python
+        docs = list(yaml.load_all(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)))
         return docs[0] if len(docs) == 1 else docs
     if ext == "toml":
         return tomllib.loads(text)
@@ -697,8 +698,11 @@ def dump_data(data, path: Path, ext: str) -> None:
     if ext == "json":
         path.write_text(json.dumps(data, ensure_ascii=False, indent=2, default=str) + "\n", encoding="utf-8")
     elif ext == "yaml":
-        path.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False, default_flow_style=False),
-                        encoding="utf-8")
+        style = {"allow_unicode": True, "sort_keys": False, "default_flow_style": False}
+        text = yaml.dump(data, Dumper=getattr(yaml, "CSafeDumper", yaml.SafeDumper), **style)
+        if "\\U" in text:  # libyaml scrive le emoji come codici (\U0001F4E6): in quel caso la versione in Python
+            text = yaml.safe_dump(data, **style)
+        path.write_text(text, encoding="utf-8")
     elif ext == "csv":
         columns, rows = to_rows(data)
         with path.open("w", encoding="utf-8", newline="") as fh:
