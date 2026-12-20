@@ -15,6 +15,9 @@ All notable changes to this project are documented here. The format follows
   green, slides yellow, images lilac, audio and video sand. Light and dark follow the system.
 - New app icon and theme colour for the installable app.
 - Screenshots in the README redone.
+- **Faster conversions**: LibreOffice starts from a ready-made profile built into the image instead of creating one
+  for every document; PNG is written with compression level 4 and HEIC with `heif-enc` (medium preset, 4 threads);
+  YAML is read with libyaml, with the same output.
 
 ### Added
 - A "Skip to content" link for keyboard users.
