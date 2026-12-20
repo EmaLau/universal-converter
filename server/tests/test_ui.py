@@ -98,19 +98,19 @@ def files(*items):
 
 
 def test_cards(page):
-    # all'apertura pochi strumenti in evidenza, il resto nelle categorie
-    assert "PDF in Word" in page.locator("#grid .tool b").all_inner_texts()
-    assert page.locator("#grid .tool").count() <= 9
-    page.locator("#filters .chip", has_text="Tutti").click()
+    # 2.8: tutti gli strumenti subito visibili, in blocchi colorati per gruppo; in cima a ogni blocco quelli in evidenza
+    groups = page.locator("#grid .gruppo h3").all_inner_texts()
+    assert groups[0] == "PDF" and "Documenti" in groups and "Immagini" in groups and "Audio e video" in groups
     cards = page.locator("#grid .tool b").all_inner_texts()
     for name in ("PDF in Word", "PDF in PowerPoint", "Tabelle PDF in Excel", "Email in PDF",
                  "Diagrammi in SVG", "Immagini da un PDF", "Altri strumenti PDF in Plico"):
         assert name in cards, name
     assert page.locator("a.tool[href$='#estraiimg']").count() == 1
-    # 2.6.1: ogni scheda ha un pittogramma; le conversioni hanno l'etichetta del formato di arrivo
-    assert page.locator("#grid .tool .ic svg.pic").count() == page.locator("#grid .tool").count()
-    assert page.locator("#grid .tool", has_text="PDF in PowerPoint").locator(".pill").inner_text() == "PPTX"
-    assert page.locator("#grid .tool", has_text="Word in PDF").locator(".pill").inner_text() == "PDF"
+    pdf = page.locator("#grid .gruppo", has=page.locator("h3", has_text="PDF")).first
+    assert pdf.locator(".tool b").first.inner_text() == "PDF in Word"
+    # la descrizione resta per i lettori di schermo e come suggerimento
+    word = page.locator("#grid .tool", has_text="Word in PDF").first
+    assert word.get_attribute("title") == "DOC, DOCX, ODT, RTF"
 
 
 def test_convert_and_download_all_keeps_folders(page, server, tmp_path):
@@ -154,7 +154,7 @@ def test_menus_and_options(page):
 def test_english(page):
     page.locator(".lang button", has_text="EN").click()
     expect(page.locator("html")).to_have_attribute("lang", "en")
-    page.locator("#filters .chip", has_text="All").click()
+    expect(page.locator("#grid .gruppo h3", has_text="Audio and video")).to_have_count(1)
     expect(page.locator("#grid .tool b", has_text="PDF to PowerPoint")).to_have_count(1)
     open_any(page)
     page.set_input_files("#input", files(("foto.zip", b"PK\x05\x06" + b"\x00" * 18)))

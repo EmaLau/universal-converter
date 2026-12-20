@@ -5,6 +5,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-20
+
+### Changed
+- **New look for the web page**: a warm paper background, one teal accent for the main action, and full-colour blocks
+  for the tools (PDF, documents, images, audio and video, ebooks and more), so every tool is visible at once instead of
+  behind category filters. The upload box has the text on the left and the buttons on the right; files are a plain
+  list with lines between rows. File types keep the same colours everywhere: PDF coral, documents blue, spreadsheets
+  green, slides yellow, images lilac, audio and video sand. Light and dark follow the system.
+- New app icon and theme colour for the installable app.
+- Screenshots in the README redone.
+
+### Added
+- A "Skip to content" link for keyboard users.
+
 ### Fixed
 - **Leading zeros are kept in Excel**: postcodes, phone numbers and other codes (`00118`) stay text in PDF tables and
   in CSV to spreadsheet conversions; numbers with more than 15 digits are no longer rounded.
@@ -236,7 +250,8 @@ All notable changes to this project are documented here. The format follows
 First public release: about 200 formats and more than 3,000 combinations with chained conversions, web page,
 JSON API, Nextcloud app "Converti in" and automatic PDFs for Nextcloud.
 
-[Unreleased]: https://github.com/EmaLau/universal-converter/compare/v2.7.0...HEAD
+[Unreleased]: https://github.com/EmaLau/universal-converter/compare/v2.8.0...HEAD
+[2.8.0]: https://github.com/EmaLau/universal-converter/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/EmaLau/universal-converter/compare/v2.6.3...v2.7.0
 [2.6.3]: https://github.com/EmaLau/universal-converter/compare/v2.6.2...v2.6.3
 [2.6.2]: https://github.com/EmaLau/universal-converter/compare/v2.6.1...v2.6.2

@@ -92,7 +92,7 @@ const UC_I18N = (() => {
     "Lavori contemporanei": "Concurrent jobs", "MB al giorno": "MB per day", "senza limite": "no limit",
     "Apri in Plico": "Open in Plico",
     // anteprima, cronologia, indirizzi, incolla, app installabile (2.4)
-    "⤓ Installa": "⤓ Install", "Conversioni recenti": "Recent conversions", "Svuota la cronologia": "Clear history",
+    "⤓ Installa": "⤓ Install", "Conversioni recenti": "Recent conversions", "Ultimi lavori": "Recent jobs", "Vai al contenuto": "Skip to content", "Audio e video": "Audio and video", "Ebook e altro": "Ebooks and more", "Svuota la cronologia": "Clear history",
     "Solo in questo browser. I risultati restano sul server per qualche ora.": "Only in this browser. Results stay on the server for a few hours.",
     "oppure un indirizzo web (https://…)": "or a web address (https://…)", "Indirizzo del file": "File address", "Aggiungi": "Add",
     "Puoi anche incollare (⌘V / Ctrl+V) un file, un'immagine, un testo o un indirizzo.": "You can also paste (⌘V / Ctrl+V) a file, an image, some text or an address.",
