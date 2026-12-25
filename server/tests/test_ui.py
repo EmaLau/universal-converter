@@ -483,6 +483,9 @@ def test_saved_chains_in_admin(browser, tmp_path):
         panel.locator(".step input[type=password]").first.fill("segreta1")
         add_step(panel, "compress")
         assert pg.evaluate("document.documentElement.scrollWidth - 360") <= 0
+        wide = pg.add_style_tag(content="*{letter-spacing:2px !important}")  # caratteri larghi, come su Linux e Android
+        assert pg.evaluate("document.documentElement.scrollWidth - 360") <= 0
+        wide.evaluate("e => e.remove()")
         panel.get_by_text("Salva la catena").click()
         row = pg.locator("[data-c]", has_text="Da spedire")
         expect(row).to_have_count(1)

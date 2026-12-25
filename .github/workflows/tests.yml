@@ -22,7 +22,7 @@ jobs:
       - name: Programs used by the real-world tests (PDF, archives, audio)
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qpdf poppler-utils ghostscript ocrmypdf tesseract-ocr-eng libarchive-tools ffmpeg graphviz
+          sudo apt-get install -y --no-install-recommends qpdf poppler-utils ghostscript ocrmypdf tesseract-ocr-eng tesseract-ocr-ita libarchive-tools ffmpeg graphviz
       - name: Install
         run: pip install -e "server[test]"
       - name: Test
