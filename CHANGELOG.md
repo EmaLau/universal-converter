@@ -19,6 +19,9 @@ All notable changes to this project are documented here. The format follows
 - PyMuPDF and OpenCV are pinned. The new PDF tools use their own copy of PyMuPDF 1.26.5: with 2.2 the words left on a
   line after a redaction could move.
 
+### Security
+- python-multipart 0.0.37 (denial of service with crafted uploads). Pillow and Starlette come from Debian, with its fixes.
+
 ## [2.8.0] - 2026-12-20
 
 ### Changed
