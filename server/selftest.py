@@ -309,11 +309,10 @@ def run_options(api: Api, d: Path) -> tuple[int, list]:
     """Conversioni con le opzioni e anteprima di ogni risultato (se il server le ha)."""
     ok, failed = 0, []
     formats = api.get("/api/formats")
-    known = {**formats["inputs"], **(formats.get("same") or {})}
     for f, target, opts, *extra in option_cases(d):
         extra_files = extra[0] if extra else []
         label = f"{f.name:8} -> {target:4} {json.dumps(opts)[:30]}{' +' + extra_files[0][1].name if extra_files else ''}"
-        if not f.exists() or (formats.get("edition") == "pdf" and target not in known.get(f.suffix[1:], [])):
+        if not f.exists() or (formats.get("edition") == "pdf" and target not in formats["inputs"].get(f.suffix[1:], [])):
             continue
         try:
             fields = {"target": target, **({"options": json.dumps(opts)} if opts else {})}
