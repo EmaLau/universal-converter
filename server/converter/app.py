@@ -9,6 +9,7 @@ API (intestazione facoltativa "apikey"; obbligatoria fuori dalla pagina web se l
   POST   /api/jobs                    multipart: file (o staged), target, [options], [meta]  -> 201 + stato
   GET    /api/pdf                     strumenti PDF disponibili e loro opzioni
   POST   /api/pdf/{tool}              multipart: files (uno o piu'), opzioni, [meta] -> 201 + stato del lavoro
+  POST   /api/pdf/info, /api/pdf/thumbs  informazioni e miniature di un PDF, subito (non sono lavori)
   GET    /api/jobs/{id}               stato: queued | running | done | error
   GET    /api/jobs/{id}/download      risultato
   GET    /api/jobs/{id}/preview       anteprima del risultato (immagine, audio, video o testo)
@@ -25,6 +26,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import hashlib
+import importlib.util
 import json
 import re
 import shutil
@@ -46,7 +48,7 @@ from .formats import ext_of, is_graphviz, normalize, safe_filename
 from .graph import Graph, default_graph
 from .jobs import JobError, JobManager
 from .transcribe import Transcriber
-from .runner import set_file_size_limit, set_memory_limit
+from .runner import ConvError, set_file_size_limit, set_memory_limit
 
 STATIC = Path(__file__).parent / "static"
 STATIC_FILES = {"i18n.js": "text/javascript", "icon.svg": "image/svg+xml", "icon-192.png": "image/png",
@@ -325,23 +327,63 @@ def _add_api_routes(app: FastAPI, ctx: AppContext) -> None:
         """Strumenti PDF disponibili (unire, dividere, ruotare, comprimere, OCR...) e loro opzioni. Permesso: `formats`."""
         return {"tools": [t.public() for t in pdf_tools.values()], "max_upload_bytes": settings.max_upload_bytes}
 
+    quick = asyncio.Semaphore(settings.max_parallel)  # informazioni e miniature: fuori dalla coda dei lavori
+
+    async def quick_op(op: str, file: UploadFile, opts: dict) -> dict:
+        """Operazione breve su un PDF: risponde subito e non lascia file sul server."""
+        if not importlib.util.find_spec("pymupdf"):
+            raise JobError(501, "Funzione non disponibile su questo server")
+        async with quick:
+            tmp = Path(tempfile.mkdtemp(prefix="quick-", dir=settings.work_dir))
+            try:
+                src = tmp / "input.pdf"
+                await manager._save(file, src)
+                _, res = await pdftools.pdfop(op, [src], tmp, opts, timeout=120)
+                return res
+            except ConvError as e:
+                raise JobError(400, str(e).replace(f"{tmp}/", "")) from None
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
+
+    @app.post("/api/pdf/info", **api)
+    async def pdf_info(file: UploadFile = File(...)):
+        """Pagine, protezione, dimensione, metadati e numero di campi di un PDF (campo `file`). Risponde subito, senza
+        creare un lavoro; il file non resta sul server. Permesso: `convert`."""
+        return await quick_op("info", file, {})
+
+    @app.post("/api/pdf/thumbs", **api)
+    async def pdf_thumbs(file: UploadFile = File(...), first: int = Form(1, ge=1), count: int = Form(50, ge=1, le=1000),
+                         width: int = Form(160, ge=40, le=2000)):
+        """Miniature JPEG di `count` pagine a partire da `first`, larghe `width` pixel. Risponde subito, senza creare
+        un lavoro; il file non resta sul server. Permesso: `convert`."""
+        return await quick_op("thumbs", file, {"first": first, "count": count, "width": width})
+
     @app.post("/api/pdf/{tool}", status_code=201, **api)
-    async def pdf_job(request: Request, tool: str, files: list[UploadFile] = File(...), pages: str = Form(""), angle: str = Form(""),
-                      level: str = Form(""), lang: str = Form(""), force: str = Form(""), meta: str = Form(""),
-                      callback_url: str = Form("")):
+    async def pdf_job(request: Request, tool: str, files: list[UploadFile] = File(...), pages: str | None = Form(None),
+                      angle: str | None = Form(None), level: str | None = Form(None), lang: str | None = Form(None),
+                      force: str | None = Form(None), meta: str = Form(""), callback_url: str = Form("")):
         """Avvia uno strumento PDF. Si caricano uno o piu' PDF nel campo `files` (per *merge* nell'ordine voluto)
         e le opzioni dello strumento: `pages` (es. `1-3, 5, 8-`), `angle` (90, 180, 270), `level` (low, medium,
-        high), `lang` (lingue di Tesseract, es. `ita+eng`), `force` (true per rifare l'OCR).
+        high), `lang` (lingue di Tesseract, es. `ita+eng`), `force` (true per rifare l'OCR). Le altre opzioni,
+        con tipo e limiti, sono in `GET /api/pdf`: si mandano come campi del modulo con lo stesso nome. Le opzioni
+        `areas` sono JSON `[{"page": 1, "box": [x0, y0, x1, y1]}]`, in frazioni della pagina; quelle `file` sono file.
+        Gli strumenti con `sensitive` cancellano il risultato dopo il primo download.
         Lo stato e il risultato si leggono con `/api/jobs/{id}`. Permesso: `convert`."""
         t = pdf_tools.get(tool)
         if not t:
             raise JobError(404, f"Strumento PDF sconosciuto: {tool}")
         try:
-            opts = t.parse({"pages": pages, "angle": angle, "level": level, "lang": lang, "force": force})
+            form = await request.form()
+            opts = t.parse({k: v for k, v in form.items() if isinstance(v, str)})
         except pdftools.OptionError as e:
             raise JobError(400, str(e)) from None
         args = job_args(request, callback_url)
-        job = await manager.create_tool([(f, f.filename) for f in files], t, opts, meta, args.pop("lang"), **args)
+        extras = {}
+        for o in t.file_options:
+            f = form.get(o["name"])
+            if f is not None and not isinstance(f, str) and f.filename:
+                extras[o["name"]] = (f, f.filename)
+        job = await manager.create_tool([(f, f.filename) for f in files], t, opts, meta, args.pop("lang"), extras=extras, **args)
         return public(request, job)
 
     @app.post("/api/jobs/zip", **api)
@@ -373,6 +415,9 @@ def _add_api_routes(app: FastAPI, ctx: AppContext) -> None:
                     name = f"{stem} ({n}).{ext}" if dot else f"{base} ({n})"
                 used.add(name)
                 z.write(j.out_path, name)
+        for j in jobs:
+            if j.sensitive:
+                manager.drop(j)
         return FileResponse(out, filename="converted.zip" if lg == "en" else "convertiti.zip",
                             media_type="application/zip",
                             background=BackgroundTask(shutil.rmtree, tmp, ignore_errors=True))
@@ -384,10 +429,15 @@ def _add_api_routes(app: FastAPI, ctx: AppContext) -> None:
 
     @app.get("/api/jobs/{job_id}/download", **api)
     async def job_download(job_id: str):
-        """Scarica il risultato. Permesso: `jobs`."""
+        """Scarica il risultato. Quello degli strumenti riservati (oscura, firma) viene cancellato dal server subito
+        dopo: si scarica una volta sola. Permesso: `jobs`."""
         job = manager.get(job_id)
         if job.state != "done" or not job.out_path:
             raise JobError(409, "Non ancora pronto")
+        if job.sensitive:
+            # si cancella a invio finito; se l'invio non finisce ci pensa la pulizia periodica
+            return FileResponse(job.out_path, filename=job.out_name, media_type="application/octet-stream",
+                                headers={"Cache-Control": "no-store"}, background=BackgroundTask(manager.drop, job))
         return FileResponse(job.out_path, filename=job.out_name, media_type="application/octet-stream")
 
     @app.get("/api/jobs/{job_id}/preview", **api)

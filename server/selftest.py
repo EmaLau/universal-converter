@@ -184,7 +184,8 @@ def pdf_cases(d: Path) -> list[tuple[str, dict, list[Path]]]:
     return [("merge", {}, [one, scan]), ("split", {}, [three]), ("split", {"pages": "1-2, 3"}, [three]),
             ("extract", {"pages": "2-"}, [three]), ("remove", {"pages": "1"}, [three]),
             ("rotate", {"angle": "90", "pages": "1"}, [three]), ("compress", {"level": "high"}, [three]),
-            ("ocr", {"lang": "ita+eng"}, [scan])]
+            ("ocr", {"lang": "ita+eng"}, [scan]), ("redact", {"areas": '[{"page": 1, "box": [0, 0, 1, 0.5]}]'}, [three]), ("compare", {}, [three, one]),
+            ("sign", {"image": d / "s.png"}, [three])]
 
 
 def run_pdf_tools(api: Api, d: Path) -> tuple[int, list]:
@@ -194,9 +195,11 @@ def run_pdf_tools(api: Api, d: Path) -> tuple[int, list]:
         if tool not in available:
             print(f"--   pdf {tool:8} non disponibile su questo server")
             continue
-        label = f"pdf {tool:8} {' '.join(f'{k}={v}' for k, v in opts.items())}"
+        label = f"pdf {tool:8} {' '.join(f'{k}={getattr(v, "name", v)}' for k, v in opts.items())}"
         try:
-            st = api.wait(api.post(f"/api/pdf/{tool}", opts, [("files", f) for f in files])["id"])
+            extra = [(k, v) for k, v in opts.items() if isinstance(v, Path)]  # opzioni che sono file (firma)
+            st = api.wait(api.post(f"/api/pdf/{tool}", {k: v for k, v in opts.items() if not isinstance(v, Path)},
+                                   [("files", f) for f in files] + extra)["id"])
         except Exception as e:  # noqa: BLE001
             st = {"state": "error", "error": str(e)}
         if st["state"] == "done":

@@ -21,7 +21,7 @@ Il progetto ha tre parti indipendenti:
 - circa **200 estensioni** in ingresso;
 - oltre **3.000 combinazioni** sorgente → destinazione;
 - **17 programmi** (LibreOffice, FFmpeg, ImageMagick, Pandoc, Calibre, Poppler, Ghostscript, qpdf, OCRmyPDF con Tesseract, librsvg, LibRaw, img2pdf, pdf2docx, libarchive, 7-Zip, Xournal++, fontTools) più conversioni scritte in Python per i dati;
-- **7 strumenti PDF**: unire, dividere, estrarre pagine, togliere pagine, ruotare, comprimere, OCR;
+- **10 strumenti PDF**: unire, dividere, estrarre pagine, togliere pagine, ruotare, comprimere, OCR, oscurare, firmare, confrontare;
 - un autotest che prova davvero ogni combinazione dei file di esempio (oltre 300 conversioni).
 
 # Formati supportati
@@ -284,8 +284,15 @@ Il filtro **PDF** mostra gli strumenti per i PDF. Funzionano come le conversioni
 | **Ruota PDF** | Ruota tutte le pagine o solo alcune | 90° in senso orario, 180°, 90° in senso antiorario; pagine (vuoto = tutte) |
 | **Comprimi PDF** | Ricomprime le immagini con Ghostscript. Se il risultato non è più piccolo, ricevi l'originale | Bassa (qualità di stampa), media, alta (file più piccolo) |
 | **OCR PDF** | Aggiunge il testo riconosciuto sotto le immagini delle pagine (OCRmyPDF + Tesseract): le scansioni diventano ricercabili e copiabili | Lingue (di base `ita+eng`); rifare l'OCR sulle pagine che hanno già testo |
+| **Oscura PDF** | Toglie davvero parole, dati personali e zone: il testo e i pixel sotto i riquadri neri non ci sono più, non sono solo coperti | Parole o frasi, una per riga; indirizzi email, numeri di telefono, IBAN, codici fiscali, numeri di carte; zone disegnate sulla pagina; espressione regolare; togliere anche i metadati (attivo di base) |
+| **Firma PDF** | Mette l'immagine della tua firma sulla pagina. È un'immagine, non una firma digitale con certificato | Immagine (PNG, JPG o WebP); posizione disegnata sulla pagina (vuoto = in basso a destra nell'ultima pagina) |
+| **Confronta PDF** | Le differenze tra due versioni, pagina per pagina: parole tolte e aggiunte, zone cambiate | Precisione, da 36 a 200 DPI (di base 72) |
 
-Intervalli di pagine: `5` è una pagina, `1-3` un intervallo, `8-` dalla pagina 8 alla fine, separati da virgole. Con più file, tutti gli strumenti tranne Unisci lavorano su ogni file con le stesse opzioni.
+Intervalli di pagine: `5` è una pagina, `1-3` un intervallo, `8-` dalla pagina 8 alla fine, separati da virgole. Con più file, tutti gli strumenti tranne Unisci e Confronta lavorano su ogni file con le stesse opzioni.
+
+**File riservati.** Oscura e Firma trattano file e opzioni come riservati: le opzioni (parole da togliere, firma) non vengono mai scritte nello stato del lavoro e vengono dimenticate quando finisce, il lavoro non sopravvive a un riavvio e il risultato viene cancellato **dopo il primo download**, oppure dopo un'ora. Conservalo quando lo scarichi: non si può scaricare una seconda volta.
+
+Una scansione non ha testo da cercare: passala prima da OCR PDF, oppure disegna le zone. Se non viene trovato niente, il lavoro lo dice e il PDF contiene ancora tutto. Una scansione oscurata può diventare molto più grande dell'originale, perché le immagini delle pagine modificate vengono salvate di nuovo senza perdita: comprimila dopo.
 
 # API
 
@@ -328,6 +335,8 @@ curl -H "apikey: uconv_..." -F file=@relazione.docx -F target=pdf http://localho
 | `POST` | `/api/fetch` | Scarica un file da un indirizzo web, da convertire |
 | `POST` | `/api/jobs` | Crea un lavoro caricando un file |
 | `GET` | `/api/pdf` | Strumenti PDF disponibili e loro opzioni |
+| `POST` | `/api/pdf/info` | Pagine, dimensione e metadati di un PDF, subito |
+| `POST` | `/api/pdf/thumbs` | Miniature delle pagine, subito |
 | `POST` | `/api/pdf/{tool}` | Avvia uno strumento PDF su uno o più PDF |
 | `GET` | `/api/jobs/{id}` | Stato di un lavoro |
 | `GET` | `/api/jobs/{id}/download` | Scarica il risultato |
@@ -531,16 +540,24 @@ Gli strumenti PDF disponibili con le loro opzioni (nome, tipo, valore predefinit
 
 ## `POST /api/pdf/{tool}`
 
-Avvia uno strumento PDF: `merge`, `split`, `extract`, `remove`, `rotate`, `compress` o `ocr`. Richiesta `multipart/form-data` con:
+Avvia uno strumento PDF: `merge`, `split`, `extract`, `remove`, `rotate`, `compress`, `ocr`, `redact`, `sign` o `compare`. Richiesta `multipart/form-data` con:
 
 | Campo | Strumenti | Descrizione |
 |---|---|---|
-| `files` | tutti | Un PDF; per `merge` da 2 a 50, ripetendo il campo nell'ordine voluto |
+| `files` | tutti | Un PDF; per `merge` da 2 a 50, ripetendo il campo nell'ordine voluto; per `compare` due, prima la versione vecchia |
 | `pages` | `split`, `extract`, `remove`, `rotate` | Intervalli di pagine, es. `1-3, 5, 8-`; obbligatorio per `extract` e `remove` |
 | `angle` | `rotate` | `90` (predefinito), `180` o `270`, in senso orario |
 | `level` | `compress` | `low`, `medium` (predefinito) o `high` |
 | `lang` | `ocr` | Lingue di Tesseract unite da `+` (predefinito `ita+eng`); l'immagine contiene `ita`, `eng` e `osd` |
 | `force` | `ocr` | `true` per rifare l'OCR anche sulle pagine che hanno già testo (di base restano intatte) |
+| `terms` | `redact` | Parole o frasi da togliere, una per riga |
+| `email`, `phone`, `iban`, `cf`, `card` | `redact` | `true` per togliere quel tipo di dati (`cf` = codice fiscale) |
+| `regex` | `redact` | Espressione regolare, fino a 500 caratteri |
+| `areas` | `redact` | Zone da togliere, in JSON: `[{"page": 1, "box": [x0, y0, x1, y1]}]`. Le pagine partono da 1 (`0` = l'ultima); le coordinate sono frazioni della pagina da 0 a 1, dall'angolo in alto a sinistra |
+| `clean_metadata` | `redact` | `true` (predefinito) toglie anche autore, titolo e altri metadati |
+| `image` | `sign` | Immagine della firma, fino a 20 MB; obbligatoria |
+| `area` | `sign` | Posizione, una sola zona nello stesso formato di `areas` |
+| `dpi` | `compare` | Precisione, da 36 a 200 (predefinito 72) |
 | `meta` | tutti | Testo libero restituito nello stato |
 | `callback_url` | tutti | Webhook chiamato alla fine del lavoro (vedi *Webhook*) |
 
@@ -550,7 +567,19 @@ Risponde `201` con lo stato del lavoro, che contiene anche `tool`, `files` e, qu
 curl -s -F files=@a.pdf -F files=@b.pdf http://localhost:8080/api/pdf/merge
 curl -s -F files=@relazione.pdf -F pages="2-4" http://localhost:8080/api/pdf/extract
 curl -s -F files=@scansione.pdf -F lang=ita+eng http://localhost:8080/api/pdf/ocr
+curl -s -F files=@contratto.pdf -F terms="Mario Rossi" -F iban=true http://localhost:8080/api/pdf/redact
+curl -s -F files=@contratto.pdf -F image=@firma.png http://localhost:8080/api/pdf/sign
+curl -s -F files=@vecchio.pdf -F files=@nuovo.pdf http://localhost:8080/api/pdf/compare
 ```
+
+Gli strumenti con `"sensitive": true` in `GET /api/pdf` (`redact` e `sign`) hanno `"once": true` nello stato del lavoro: il primo download cancella il lavoro e le chiamate successive rispondono `404`.
+
+## `POST /api/pdf/info` e `POST /api/pdf/thumbs`
+
+Rispondono subito, senza creare un lavoro e senza aspettare la coda; il file viene cancellato appena la risposta è pronta. Entrambi ricevono il PDF nel campo `file`.
+
+- `info`: pagine, protezione, dimensione della pagina, metadati e numero di campi del modulo.
+- `thumbs`: miniature JPEG. Campi: `first` (prima pagina, predefinito 1), `count` (predefinito 50, fino a 1000), `width` in pixel (predefinito 160, da 40 a 2000).
 
 ## Esempio completo con curl
 
@@ -862,6 +891,7 @@ server/
     webpage.py      pagina web -> articolo pulito con le immagini incorporate
     transcribe.py   trascrizione con un servizio Whisper compatibile con OpenAI
     pdftools.py     strumenti PDF (unire, dividere, ruotare, comprimere, OCR...) e loro opzioni
+    pdfops.py       oscura, firma, confronta, informazioni e miniature, in un processo separato con limite di memoria
     entrypoint.sh   prepara le cartelle di lavoro e avvia il server
     static/         pagina web (un solo file HTML, senza dipendenze esterne)
   docs/             questa documentazione (diventa /docs durante la build)

@@ -12,6 +12,9 @@ import re
 TERMS = {
     "Unisci PDF": "Merge PDF", "Dividi PDF": "Split PDF", "Estrai pagine": "Extract pages",
     "Togli pagine": "Remove pages", "Ruota PDF": "Rotate PDF", "Comprimi PDF": "Compress PDF", "OCR PDF": "OCR PDF",
+    "Oscura PDF": "Redact PDF", "Firma PDF": "Sign PDF", "Confronta PDF": "Compare PDFs",
+    "Parole o frasi, una per riga": "Words or phrases, one per line", "Espressione regolare": "Regular expression",
+    "Immagine della firma (PNG o JPG)": "Signature image (PNG or JPG)", "Precisione (DPI)": "Precision (DPI)",
     "Pagine": "Pages", "Intervalli (vuoto = una pagina per file)": "Ranges (empty = one page per file)",
     "Pagine (vuoto = tutte)": "Pages (empty = all)", "Rotazione": "Rotation", "Compressione": "Compression",
     "Lingue": "Languages",
@@ -57,6 +60,16 @@ _EN: list[tuple[str, str]] = [
     (r"valore non valido per '(.*)': (.*)", r"invalid value for '\1': \2"),
     (r"lingue non valide: usa i codici di Tesseract, per esempio ita\+eng",
      "invalid languages: use Tesseract codes, for example ita+eng"),
+    (r"scrivi che cosa oscurare o disegna le zone", "write what to redact or draw the areas"),
+    (r"espressione regolare non valida", "invalid regular expression"),
+    (r"zone non valide: serve (.*) con valori tra 0 e 1", r"invalid areas: \1 is needed, with values between 0 and 1"),
+    (r"troppe zone: (\d+) \(al massimo (\d+)\)", r"too many areas: \1 (at most \2)"),
+    (r"testo troppo lungo per '(.*)'", r"text too long for '\1'"),
+    (r"manca '(.*)'", r"'\1' is missing"),
+    (r"File vuoto o troppo grande: (\S+) \(al massimo (\d+) MB\)", r"Empty or too large file: \1 (\2 MB at most)"),
+    (r"immagine della firma non leggibile", "the signature image cannot be read"),
+    (r"il PDF e' protetto da password: togli prima la password", "the PDF is password-protected: remove the password first"),
+    (r"Funzione non disponibile su questo server", "Function not available on this server"),
     # conversioni
     (r"tempo scaduto dopo (\d+) minuti \((.*)\)", r"timed out after \1 minutes (\2)"),
     (r"(.+) ha superato la dimensione massima di un file \((.*) GB\)", r"\1 exceeded the maximum file size (\2 GB)"),
@@ -104,6 +117,13 @@ _EN: list[tuple[str, str]] = [
     (r"Download non riuscito: (.*)", r"Download failed: \1"),
     (r"Troppi redirect", "Too many redirects"),
     # note sul risultato
+    (r"ATTENZIONE: niente da oscurare trovato, il PDF contiene ancora tutto \(se è una scansione, prima usa OCR PDF "
+     r"o disegna le zone\)",
+     "WARNING: nothing to redact was found, the PDF still contains everything (if it is a scan, run OCR PDF first or "
+     "draw the areas)"),
+    (r"1 punto oscurato", "1 place redacted"), (r"(\d+) punti oscurati", r"\1 places redacted"),
+    (r"firma a pagina (\d+)", r"signature on page \1"), (r"i due PDF sono uguali", "the two PDFs are the same"),
+    (r"1 pagina diversa", "1 different page"), (r"(\d+) pagine diverse", r"\1 different pages"),
     (r"il PDF era gia' compresso: hai ricevuto l'originale", "the PDF was already compressed: you got the original"),
     (r"dimensione ridotta del (\d+)%", r"size reduced by \1%"),
     (r"nessuna tabella trovata nel PDF \(se è una scansione, prima usa OCR PDF\)",
@@ -173,7 +193,8 @@ _TABLE = [(re.compile(f"^{it}$", re.S), en) for it, en in _EN]
 
 # suffissi dei file prodotti dagli strumenti PDF (pdftools.py)
 SUFFIXES = {"-unito": "-merged", "-diviso": "-split", "-estratto": "-extracted", "-senza-pagine": "-without-pages",
-            "-ruotato": "-rotated", "-compresso": "-compressed"}
+            "-ruotato": "-rotated", "-compresso": "-compressed", "-oscurato": "-redacted", "-firmato": "-signed",
+            "-confronto": "-comparison"}
 
 
 def filename(name: str, lang: str) -> str:

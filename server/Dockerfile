@@ -4,6 +4,8 @@
 # UID/GID dell'utente che esegue il servizio (proprietario di /work): --build-arg UID=... GID=...
 FROM debian:trixie-slim
 
+# Due versioni di PyMuPDF: pdf2docx vuole la 2.x; gli strumenti PDF (pdfops.py) la 1.26.5 in /opt/pdfops, perche' con la
+# 2.2 le parole che restano dopo un oscuramento si spostano. Prima di cambiarle: selftest.py e confronto delle pagine.
 LABEL org.opencontainers.image.title="Universal Converter" \
       org.opencontainers.image.description="Self-hosted file converter and PDF tools: ~200 formats, JSON API, Nextcloud app" \
       org.opencontainers.image.source="https://github.com/EmaLau/universal-converter" \
@@ -20,7 +22,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       fonts-liberation fonts-dejavu-core fonts-crosextra-carlito fonts-crosextra-caladea fonts-noto-core \
       fonts-urw-base35 fonts-adf-gillius fonts-ebgaramond fonts-open-sans graphviz \
       ca-certificates tini \
-    && pip3 install --no-cache-dir --break-system-packages pdf2docx==0.5.8 python-pptx==1.0.2 readability-lxml==0.9 extract-msg==0.58.2 python-multipart==0.0.20 \
+    && pip3 install --no-cache-dir --break-system-packages pymupdf==2.2 opencv-python-headless==5.1.0.95 pdf2docx==0.5.8 python-pptx==1.0.2 readability-lxml==0.9 extract-msg==0.58.2 python-multipart==0.0.20 \
+    && pip3 install --no-cache-dir --no-deps --target /opt/pdfops pymupdf==1.26.5 \
     && rm -rf /var/lib/apt/lists/* /root/.cache
 
 ARG UID=1000
@@ -50,7 +53,7 @@ RUN pandoc /app/docs/documentazione.md --standalone --section-divs --toc --toc-d
       -V "subtitle=Installation, configuration, API, internals, Nextcloud and development." \
       -o /app/converter/static/docs-en.html
 
-ENV WORK_DIR=/work HOME=/work/home TMPDIR=/work/tmp FONTS_DIR=/work/fonts QT_QPA_PLATFORM=offscreen QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox
+ENV PDFOPS_PATH=/opt/pdfops WORK_DIR=/work HOME=/work/home TMPDIR=/work/tmp FONTS_DIR=/work/fonts QT_QPA_PLATFORM=offscreen QTWEBENGINE_CHROMIUM_FLAGS=--no-sandbox
 USER ${UID}:${GID}
 WORKDIR /app
 VOLUME /work

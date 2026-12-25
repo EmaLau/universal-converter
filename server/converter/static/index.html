@@ -189,6 +189,11 @@ a.tool{text-decoration:none} .tool .va{font-size:.8125rem;opacity:.7}
 .presets label{display:flex;align-items:center;gap:12px;flex:1 1 260px} .presets input[type=text]{flex:1 1 180px;width:auto}
 .field input[type=text]{max-width:220px} .field input[type=checkbox]{flex:none} .field>span:first-child{flex:1 1 45%}
 .field .pop{min-width:0;flex:0 1 auto} .field .pop select{width:100%;max-width:280px}
+.field input[type=number]{width:110px} .field.area-text{display:block} .field.area-text textarea{display:block;width:100%;margin-top:8px;min-height:84px;font:inherit;color:inherit;background:var(--carta);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;resize:vertical}
+.zone{padding:0 0 14px} .zone .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px} .zone .bar .sp{flex:1}
+.zone .pg{position:relative;width:fit-content;max-width:100%;margin:auto;border:1.5px solid var(--line);touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.zone .pg img{display:block;max-width:100%;max-height:75vh;pointer-events:none}
+.zone .bx{position:absolute;padding:0;border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 30%,transparent);cursor:pointer}
 .field .fname2{overflow-wrap:anywhere;font-size:.875rem;color:var(--muted)}
 .pv{grid-column:1/-1;margin-top:12px;background:var(--fill);border-radius:14px;padding:12px;text-align:center;min-width:0}
 .pv img,.pv video{max-width:100%;max-height:440px;border-radius:8px;background:repeating-conic-gradient(color-mix(in srgb,var(--text) 6%,transparent) 0 25%,transparent 0 50%) 0 0/16px 16px}
@@ -420,7 +425,11 @@ function showPdf(t){
   const fields=t.options.map(o=>{
     const id="opt-"+o.name;
     if(o.type==="select") return field(o.label, pop(el("select",{id},o.choices.map(c=>el("option",{value:c[0],selected:c[0]===o.default},c[1])))));
-    if(o.type==="bool") return field(o.label, el("input",{type:"checkbox",id}));
+    if(o.type==="bool") return field(o.label, el("input",{type:"checkbox",id,checked:!!o.default}));
+    if(o.type==="number") return field(o.label, el("input",{type:"number",id,min:o.min,max:o.max,step:o.integer?1:"any",value:o.default}));
+    if(o.type==="file") return field(o.label+(o.required?" *":""), el("input",{type:"file",id,accept:o.accept||""}));
+    if(o.type==="areas") return zonePicker(o,id);
+    if(o.multiline){ const f=field(o.label, el("textarea",{id,rows:"3",maxlength:o.max_length,autocomplete:"off"})); f.classList.add("area-text"); return f; }
     return field(o.label+(o.required?" *":""), el("input",{type:"text",id,placeholder:o.placeholder||"",value:o.type==="lang"?o.default:"",autocomplete:"off"}));
   });
   if(fields.length) box.append(el("div",{class:"fields"},fields));
@@ -429,8 +438,54 @@ function showPdf(t){
 const field=(text,...ctl)=>el("label",{class:"field"},el("span",{},text),...ctl);
 const pop=sel=>el("span",{class:"pop"},sel);
 function pdfOptions(fd){
-  for(const o of ptool.options){ const n=document.getElementById("opt-"+o.name); if(n) fd.append(o.name, o.type==="bool" ? (n.checked?"true":"") : n.value.trim()); }
+  for(const o of ptool.options){ const n=document.getElementById("opt-"+o.name); if(!n) continue;
+    if(o.type==="file"){ if(n.files[0]) fd.append(o.name, n.files[0], n.files[0].name); }
+    else if(o.type==="areas") fd.append(o.name, zones[o.name]?.length ? JSON.stringify(zones[o.name]) : "");
+    else fd.append(o.name, o.type==="bool" ? (n.checked?"true":"") : n.value.trim()); }
   return fd;
+}
+// ------------------------------------------------------------------ zone disegnate sulla pagina (oscura, firma)
+// Si vede il primo PDF della lista; le miniature arrivano a gruppi, senza creare lavori sul server.
+const zones={}, THUMBS=6;
+function zonePicker(o,id){
+  zones[o.name]=[];
+  let file=null, cache={}, n=1, total=0, open=false, turn=0;
+  const count=el("span",{class:"fname2",role:"status"}), btn=el("button",{class:"btn",type:"button",id,"aria-expanded":"false"},"Scegli sulla pagina"), panel=el("div",{class:"zone hidden"});
+  const mine=()=>zones[o.name], tell=()=>{ const k=mine().length; count.textContent=!k?"":k===1?"1 zona":`${k} zone`; };
+  const msg=t=>panel.replaceChildren(el("p",{class:"sub",role:"status"},t));
+  async function show(){
+    const f=items.find(i=>i.state==="ready")?.file, me=++turn;
+    if(!f) return msg("Aggiungi prima un PDF.");
+    if(f!==file){ file=f; cache={}; n=1; total=0; zones[o.name]=[]; tell(); }
+    if(!cache[n]){
+      msg("Preparazione della pagina…");
+      const fd=new FormData(), first=Math.floor((n-1)/THUMBS)*THUMBS+1; fd.append("file",f,f.name); fd.append("first",first); fd.append("count",THUMBS); fd.append("width",900);
+      let r; try{ r=await (await fetch("api/pdf/thumbs",{method:"POST",body:fd})).json(); }catch(e){ r={detail:"connessione interrotta"}; }
+      if(me!==turn) return;
+      if(!r.pages) return msg(typeof r.detail==="string"?r.detail:"Anteprima non disponibile per questo file");
+      total=r.total; r.pages.forEach(p=>cache[p.page]=p);
+    }
+    draw();
+  }
+  const go=d=>{ n=Math.min(total,Math.max(1,n+d)); show(); };
+  function draw(){
+    const pg=el("div",{class:"pg"},el("img",{src:cache[n].img,alt:"",draggable:"false"}));
+    const box=(b,attrs)=>el("button",{class:"bx",type:"button",title:"Togli la zona","aria-label":"Togli la zona",style:`left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%`,...attrs});
+    mine().filter(z=>z.page===n).forEach(z=>pg.append(box(z.box,{onclick:()=>{ zones[o.name]=mine().filter(x=>x!==z); tell(); draw(); }})));
+    let from=null, live=null;
+    const at=e=>{ const r=pg.getBoundingClientRect(), c=v=>Math.min(1,Math.max(0,v)); return [c((e.clientX-r.left)/r.width),c((e.clientY-r.top)/r.height)]; };
+    const rect=(a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];
+    pg.onpointerdown=e=>{ if(e.button||e.target.closest(".bx")) return; from=at(e); pg.setPointerCapture(e.pointerId); };
+    pg.onpointermove=e=>{ if(!from) return; const b=box(rect(from,at(e)),{}); live?live.replaceWith(b):pg.append(b); live=b; };
+    pg.onpointercancel=()=>{ from=null; live?.remove(); live=null; };
+    pg.onpointerup=e=>{ if(!from) return; const b=rect(from,at(e)); from=null;
+      if(b[2]-b[0]>.005 && b[3]-b[1]>.005){ if(mine().length>=o.max) zones[o.name]=mine().slice(mine().length-o.max+1); mine().push({page:n,box:b.map(v=>+v.toFixed(4))}); tell(); }
+      draw(); };
+    panel.replaceChildren(el("div",{class:"bar"},iconBtn("up","Pagina precedente",{disabled:n<=1,onclick:()=>go(-1)}),iconBtn("down","Pagina successiva",{disabled:n>=total,onclick:()=>go(1)}),
+      el("span",{},`Pagina ${n} di ${total}`),el("span",{class:"sp"}),el("span",{class:"fname2"},"Trascina per disegnare una zona, premila per toglierla.")),pg);
+  }
+  btn.onclick=()=>{ open=!open; btn.setAttribute("aria-expanded",open); btn.textContent=open?"Chiudi la pagina":"Scegli sulla pagina"; panel.classList.toggle("hidden",!open); if(open) show(); };
+  return el("div",{},el("div",{class:"field"},el("span",{},o.label),el("span",{class:"actions"},count,btn)),panel);
 }
 $("#home").onclick = $("#back").onclick = () => { location.hash=""; };
 $("#pick").onclick = () => $("#input").click();
@@ -509,7 +564,7 @@ function stepText(it){
 // sul posto, cosi' non si perdono il cursore, i menu aperti e l'anteprima che sta suonando.
 function rowKey(it, k, n){
   if(BUSY.includes(it.state)) return "busy";
-  return JSON.stringify([it.state,it.target,it.error,it.out_name,it.size,it.note,it.preview,!!it.showPv,ptool?ptool.name:"",isMerge()&&it.state==="ready"?[k,n]:0]);
+  return JSON.stringify([it.state,it.target,it.error,it.out_name,it.size,it.note,it.preview,!!it.taken,!!it.showPv,ptool?ptool.name:"",isMerge()&&it.state==="ready"?[k,n]:0]);
 }
 function updateProgress(it){
   const r=it._row, p=progressOf(it), text=stepText(it), pct=p==null?"":` · ${Math.round(p*100)}%`;
@@ -526,10 +581,12 @@ function fileRow(it, k, n){
     acts=[el("button",{class:"btn plain",type:"button",onclick:()=>cancel(it)},"Annulla")]; }
   else if(done){ wide=true;
     meta=el("div",{class:"fmeta ok"},SYM.ok(),el("span",{},`Pronto · ${fmtSize(it.size)}${it.note?" · "+it.note:""}`));
-    if(it.preview && F.previews!==false) acts.push(el("button",{class:"btn plain",type:"button","aria-expanded":it.showPv?"true":"false",onclick:()=>{it.showPv=!it.showPv;renderFiles();}},it.showPv?"Chiudi anteprima":"Anteprima"));
+    if(it.taken) acts.push(el("span",{class:"fname2"},"Scaricato: sul server non c'è più"));
+    if(it.preview && !it.taken && F.previews!==false) acts.push(el("button",{class:"btn plain",type:"button","aria-expanded":it.showPv?"true":"false",onclick:()=>{it.showPv=!it.showPv;renderFiles();}},it.showPv?"Chiudi anteprima":"Anteprima"));
     // risultato PDF e Plico collegato: Plico lo prende dal convertitore (con la sua chiave) senza riscaricarlo
-    if(plicoUrl() && /\.pdf$/i.test(it.out_name||"")) acts.push(el("a",{class:"btn plain",href:`${plicoUrl()}/#from-converter=${it.job}`,target:"_blank",rel:"noopener"},"Apri in Plico"));
-    acts.push(el("a",{class:"btn dl",href:`api/jobs/${it.job}/download`,download:it.out_name},"Scarica"), remove()); }
+    if(plicoUrl() && !it.once && /\.pdf$/i.test(it.out_name||"")) acts.push(el("a",{class:"btn plain",href:`${plicoUrl()}/#from-converter=${it.job}`,target:"_blank",rel:"noopener"},"Apri in Plico"));
+    if(!it.taken) acts.push(el("a",{class:"btn dl",href:`api/jobs/${it.job}/download`,download:it.out_name,onclick:()=>{ if(it.once) setTimeout(()=>taken([it]),0); }},"Scarica"));
+    acts.push(remove()); }
   else if(bad){
     const text=it.state==="error" ? it.error.slice(0,160) : ptool ? "Qui servono file PDF" : `Formato .${it.ext||"?"} non supportato`;
     meta=el("div",{class:"fmeta err",title:it.error||null},SYM.err(),el("span",{class:"et"},text));
@@ -551,6 +608,8 @@ function fileRow(it, k, n){
     busy ? el("div",{class:"prog",role:"progressbar","aria-label":it.file.name,"aria-valuemin":"0","aria-valuemax":"100"},el("i")) : "",
     done&&it.showPv ? previewBox(it.job, it.preview, it) : "");
 }
+// risultati riservati (oscura, firma): il server li cancella dopo il download
+function taken(list){ list.filter(i=>i.once).forEach(i=>{ i.taken=true; i.showPv=false; }); renderFiles(); }
 function renderFiles(){
   const visible=items.filter(i=>i.state!=="used"), ready=visible.filter(i=>i.state==="ready"), box=$("#files");
   if(!visible.length){ box.replaceChildren(); syncAll(); return; }
@@ -589,7 +648,7 @@ function syncAll(){
 }
 // barra in basso: a che punto siamo e la prossima azione
 function syncDock(){
-  const n=f=>items.filter(f).length, ready=n(i=>i.state==="ready"), busy=n(i=>BUSY.includes(i.state)), done=n(i=>i.state==="done"), bad=n(i=>i.state==="error"||i.state==="unsupported");
+  const n=f=>items.filter(f).length, ready=n(i=>i.state==="ready"), busy=n(i=>BUSY.includes(i.state)), done=n(i=>i.state==="done"), left=n(i=>i.state==="done"&&!i.taken), bad=n(i=>i.state==="error"||i.state==="unsupported");
   const on=inWork() && ready+busy+done>0, short=isMerge() && ready<2;
   $("#footer").classList.toggle("hidden",!on); $("#main").classList.toggle("hasbar",on);
   const text=ready ? (short ? "Servono almeno 2 PDF" : ready+" file") : busy ? `${done} di ${busy+done} pronti`
@@ -597,8 +656,8 @@ function syncDock(){
   const st=$("#status"); if(st.dataset.it!==text){ st.dataset.it=text; st.textContent=text; }
   const go=$("#go"), dl=$("#dlall"), act=ptool ? ptool.action : "Converti";
   go.classList.toggle("hidden",!ready); go.disabled=short; if(go.dataset.it!==act){ go.dataset.it=act; go.textContent=act; }
-  dl.classList.toggle("hidden", ready||busy ? done<2 : !done); dl.classList.toggle("main",!ready&&!busy);
-  const dt=done>1?"Scarica tutti":"Scarica"; if(dl.dataset.it!==dt){ dl.dataset.it=dt; dl.textContent=dt; }
+  dl.classList.toggle("hidden", ready||busy ? left<2 : !left); dl.classList.toggle("main",!ready&&!busy);
+  const dt=left>1?"Scarica tutti":"Scarica"; if(dl.dataset.it!==dt){ dl.dataset.it=dt; dl.textContent=dt; }
   $("#more").classList.toggle("hidden",!!(ready||busy));
 }
 $("#more").onclick=()=>{ items=items.filter(i=>BUSY.includes(i.state)); renderFiles(); window.scrollTo(0,0); };
@@ -608,19 +667,19 @@ $("#go").onclick = async () => {
   if(!ptool){ await Promise.all(ready.map(async i=>{ i._optNames=await optionsFor(i.ext,i.target); })); return ready.forEach(start); }
   if(ptool.max_files>1){
     const fd=pdfOptions(new FormData()); ready.forEach(i=>{ fd.append("files",i.file,i.file.name); i.state="used"; });
-    const res={id:nextId++, file:{name:ready[0].file.name.replace(/\.pdf$/i,"")+(UC_I18N.lang==="en"?"-merged.pdf":"-unito.pdf"), size:ready.reduce((a,i)=>a+i.file.size,0)}, ext:"pdf", targets:[], sources:ready, state:"uploading"};
+    const res={id:nextId++, file:{name:ready[0].file.name.replace(/\.pdf$/i,"")+(ptool.name==="compare" ? (UC_I18N.lang==="en"?"-comparison.pdf":"-confronto.pdf") : UC_I18N.lang==="en"?"-merged.pdf":"-unito.pdf"), size:ready.reduce((a,i)=>a+i.file.size,0)}, ext:"pdf", targets:[], sources:ready, state:"uploading"};
     items.push(res); send(res, "api/pdf/"+ptool.name, fd); return;
   }
   ready.forEach(it=>{ const fd=pdfOptions(new FormData()); fd.append("files",it.file,it.file.name); send(it, "api/pdf/"+ptool.name, fd); });
 };
 // tutti i risultati in un unico ZIP: un form, cosi' il browser scarica il file senza tenerlo in memoria
 $("#dlall").onclick = () => {
-  if(items.filter(i=>i.state==="done").length===1) return $("#files .dl").click();
-  const done = items.filter(i=>i.state==="done"), ids = done.map(i=>i.job).join(",");
+  if(items.filter(i=>i.state==="done"&&!i.taken).length===1) return $("#files .dl").click();
+  const done = items.filter(i=>i.state==="done"&&!i.taken), ids = done.map(i=>i.job).join(",");
   const paths = Object.fromEntries(done.filter(i=>i.dir).map(i=>[i.job, i.dir]));
   const f = el("form",{method:"post",action:"api/jobs/zip",class:"hidden"},
     el("input",{type:"hidden",name:"ids",value:ids}), el("input",{type:"hidden",name:"paths",value:JSON.stringify(paths)}), el("input",{type:"hidden",name:"lang",value:document.documentElement.lang==="en"?"en":"it"}));
-  document.body.append(f); f.submit(); f.remove();
+  document.body.append(f); f.submit(); f.remove(); taken(done);
 };
 
 function start(it){
@@ -649,8 +708,8 @@ async function poll(it){
     try{ const r=await (await fetch(`api/jobs/${job}`)).json();
       if(it.job!==job) return;
       if(r.detail){ it.state="error"; it.error=r.detail; }
-      else { Object.assign(it,{state:r.state,progress:r.progress,step:r.step,error:r.error,out_name:r.out_name,size:r.size,position:r.position,note:r.note,preview:r.preview});
-        if(r.state==="done") addHistory(it); }
+      else { Object.assign(it,{state:r.state,progress:r.progress,step:r.step,error:r.error,out_name:r.out_name,size:r.size,position:r.position,note:r.note,preview:r.preview,once:!!r.once});
+        if(r.state==="done" && !it.once) addHistory(it); }
     }catch(e){ /* rete instabile: riprova */ }
     renderFiles();
   }

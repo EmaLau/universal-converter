@@ -7,7 +7,7 @@ license = "AGPL-3.0-only"
 dependencies = ["fastapi>=0.100", "uvicorn", "python-multipart"]
 
 [project.optional-dependencies]
-test = ["pytest", "httpx", "pyyaml", "pymupdf", "python-docx", "python-pptx", "readability-lxml", "extract-msg"]
+test = ["pytest", "httpx", "pyyaml", "pymupdf==1.26.5", "pillow", "python-docx", "python-pptx", "readability-lxml", "extract-msg"]
 ui = ["playwright"]
 
 [tool.pytest.ini_options]

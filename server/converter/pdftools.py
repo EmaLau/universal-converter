@@ -1,15 +1,20 @@
-"""Strumenti PDF in stile iLovePDF: unire, dividere, estrarre o togliere pagine, ruotare, comprimere, OCR.
+"""Strumenti PDF: unire, dividere, estrarre o togliere pagine, ruotare, comprimere, OCR, oscurare, firmare, confrontare.
 
 A differenza delle conversioni (un file -> un formato) uno strumento riceve uno o piu' PDF e delle opzioni.
 Firma comune: ``async def tool(job, inputs, opts, wd) -> (risultato, nome del file da scaricare)``
   inputs  i PDF caricati, nell'ordine in cui sono arrivati
-  opts    opzioni gia' controllate da ``PdfTool.parse``
+  opts    opzioni gia' controllate da ``PdfTool.parse``; i file in piu' (opzioni "file") sono in job.extras
   wd      cartella vuota in cui scrivere il risultato
 """
 from __future__ import annotations
 
+import importlib.util
+import json
+import math
+import os
 import re
 import shutil
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Awaitable, Callable
@@ -23,6 +28,7 @@ if TYPE_CHECKING:
 
 ToolFn = Callable[["Job", list[Path], dict, Path], Awaitable[tuple[Path, str]]]
 MAX_FILES = 50
+MAX_AREAS = 2000
 _RANGE = re.compile(r"^(\d+)?(-)?(\d+)?$")
 _LANG = re.compile(r"^[a-z_]{3,10}(\+[a-z_]{3,10}){0,4}$")
 
@@ -164,6 +170,70 @@ async def ocr(job: Job, inputs: list[Path], opts: dict, wd: Path) -> tuple[Path,
     return out, f"{stem_of(job.filename)}-ocr.pdf"
 
 
+# ------------------------------------------------------------------- strumenti di Plico (pdfops.py, processo a parte)
+async def pdfop(op: str, inputs: list[Path], wd: Path, opts: dict | None = None, *, timeout: int = 1800) -> tuple[Path, dict]:
+    """Esegue un'operazione di pdfops.py con il limite di memoria: (PDF prodotto, dati dell'operazione)."""
+    out, result = wd / "out.pdf", wd / "result.json"
+    req = {"op": op, "inputs": [str(p) for p in inputs], "out": str(out), "result": str(result), "opts": opts or {}}
+    path = os.environ.get("PDFOPS_PATH", "")  # cartella con la versione di PyMuPDF riservata a questi strumenti (Dockerfile)
+    await run([sys.executable or "python3", str(Path(__file__).with_name("pdfops.py"))], timeout=timeout, limit_memory=True,
+              stdin=json.dumps(req).encode(), env={"PYTHONPATH": path} if path else None)
+    res = json.loads(result.read_text(encoding="utf-8"))
+    if "error" in res:
+        raise ConvError(res["error"])
+    return out, res
+
+
+async def redact(job: Job, inputs: list[Path], opts: dict, wd: Path) -> tuple[Path, str]:
+    out, res = await pdfop("redact", inputs, wd, opts)
+    n = res["redactions"]
+    job.note = ("ATTENZIONE: niente da oscurare trovato, il PDF contiene ancora tutto (se è una scansione, prima usa OCR PDF "
+                "o disegna le zone)" if not n else "1 punto oscurato" if n == 1 else f"{n} punti oscurati")
+    return out, f"{stem_of(job.filename)}-oscurato.pdf"
+
+
+async def sign(job: Job, inputs: list[Path], opts: dict, wd: Path) -> tuple[Path, str]:
+    area = (opts["area"] or [{"page": 0, "box": [0.6, 0.82, 0.92, 0.92]}])[0]
+    out, res = await pdfop("sign", inputs, wd, {"image": str(job.extras["image"]), "area": area})
+    job.note = f"firma a pagina {res['page']}"
+    return out, f"{stem_of(job.filename)}-firmato.pdf"
+
+
+async def compare(job: Job, inputs: list[Path], opts: dict, wd: Path) -> tuple[Path, str]:
+    out, res = await pdfop("compare", inputs, wd, {**opts, "lang": job.lang, "names": job.names})
+    n = res["pages_changed"]
+    job.note = "i due PDF sono uguali" if not n else "1 pagina diversa" if n == 1 else f"{n} pagine diverse"
+    return out, f"{stem_of(job.filename)}-confronto.pdf"
+
+
+def _redact_check(opts: dict) -> None:
+    if not (opts["terms"].strip(" ;\n") or opts["regex"] or opts["areas"]
+            or any(opts[k] for k in ("email", "phone", "iban", "cf", "card"))):
+        raise OptionError("scrivi che cosa oscurare o disegna le zone")
+    if opts["regex"]:
+        try:
+            re.compile(opts["regex"])
+        except re.error:
+            raise OptionError("espressione regolare non valida") from None
+
+
+def parse_areas(text: str, limit: int) -> list[dict]:
+    """JSON [{"page": 1, "box": [x0, y0, x1, y1]}, ...]: pagina da 1 (0 = ultima), zona in frazioni della pagina."""
+    try:
+        rows = json.loads(text)
+        areas = [{"page": r["page"], "box": [float(v) for v in r["box"]]} for r in rows]
+        ok = all(type(a["page"]) is int and a["page"] >= 0 and len(a["box"]) == 4
+                 and all(math.isfinite(v) and 0 <= v <= 1 for v in a["box"])
+                 and a["box"][0] != a["box"][2] and a["box"][1] != a["box"][3] for a in areas)
+    except (ValueError, TypeError, KeyError, RecursionError):
+        ok = False
+    if not ok:
+        raise OptionError('zone non valide: serve [{"page": 1, "box": [x0, y0, x1, y1]}] con valori tra 0 e 1')
+    if len(areas) > limit:
+        raise OptionError(f"troppe zone: {len(areas)} (al massimo {limit})")
+    return areas
+
+
 # --------------------------------------------------------------------------------------------- definizioni
 @dataclass(frozen=True)
 class PdfTool:
@@ -176,6 +246,13 @@ class PdfTool:
     min_files: int = 1
     max_files: int = 1
     options: tuple[dict, ...] = field(default_factory=tuple)
+    modules: tuple[str, ...] = ()   # moduli Python richiesti
+    sensitive: bool = False         # dati riservati: niente stato su disco, file cancellati dopo il download
+    check: Callable[[dict], None] | None = None  # controllo delle opzioni nel loro insieme
+
+    @property
+    def file_options(self) -> list[dict]:
+        return [o for o in self.options if o["type"] == "file"]
 
     def parse(self, form: dict[str, str]) -> dict:
         """Controlla le opzioni ricevute; solleva OptionError con un messaggio comprensibile."""
@@ -194,19 +271,39 @@ class PdfTool:
                     raise OptionError(f"valore non valido per '{o['label']}': {raw}")
                 opts[o["name"]] = raw
             elif o["type"] == "bool":
-                opts[o["name"]] = raw.lower() in ("1", "true", "on", "yes", "si")
+                # campo assente = valore predefinito; campo vuoto = no
+                opts[o["name"]] = raw.lower() in ("1", "true", "on", "yes", "si") if form.get(o["name"]) is not None \
+                    else bool(o.get("default"))
             elif o["type"] == "lang":
                 raw = (raw or o["default"]).lower()
                 if not _LANG.match(raw):
                     raise OptionError("lingue non valide: usa i codici di Tesseract, per esempio ita+eng")
                 opts[o["name"]] = raw
+            elif o["type"] == "text":
+                if len(raw) > o.get("max_length", 1000):
+                    raise OptionError(f"testo troppo lungo per '{o['label']}'")
+                if o.get("required") and not raw:
+                    raise OptionError(f"manca '{o['label']}'")
+                opts[o["name"]] = raw
+            elif o["type"] == "number":
+                try:
+                    v = float(raw.replace(",", ".")) if raw else float(o["default"])
+                    if not (o["min"] <= v <= o["max"]) or (o.get("integer") and v != int(v)):
+                        raise ValueError
+                except ValueError:
+                    raise OptionError(f"valore non valido per '{o['label']}': {raw}") from None
+                opts[o["name"]] = int(v) if o.get("integer") else v
+            elif o["type"] == "areas":
+                opts[o["name"]] = parse_areas(raw, o.get("max", MAX_AREAS)) if raw else []
         if opts.get("angle"):
             opts["angle"] = int(opts["angle"])
+        if self.check:
+            self.check(opts)
         return opts
 
     def public(self) -> dict:
         return {"name": self.name, "title": self.title, "description": self.description, "action": self.action,
-                "min_files": self.min_files, "max_files": self.max_files, "options": list(self.options)}
+                "min_files": self.min_files, "max_files": self.max_files, "options": list(self.options), "sensitive": self.sensitive}
 
 
 PAGES_OPT = {"name": "pages", "type": "pages", "label": "Pagine", "placeholder": "1-3, 5, 8-"}
@@ -233,9 +330,33 @@ TOOLS = (
             options=({"name": "lang", "type": "lang", "label": "Lingue", "default": "ita+eng",
                       "placeholder": "ita+eng"},
                      {"name": "force", "type": "bool", "label": "Rifai l'OCR anche sulle pagine che hanno già testo"})),
+    PdfTool("redact", "Oscura PDF", "Togli davvero parole, dati personali e zone, non solo coperti", "Oscura", redact,
+            needs=(), modules=("pymupdf",), sensitive=True, check=_redact_check,
+            options=({"name": "terms", "type": "text", "label": "Parole o frasi, una per riga", "multiline": True,
+                      "max_length": 20000},
+                     {"name": "email", "type": "bool", "label": "Indirizzi email"},
+                     {"name": "phone", "type": "bool", "label": "Numeri di telefono"},
+                     {"name": "iban", "type": "bool", "label": "IBAN"},
+                     {"name": "cf", "type": "bool", "label": "Codici fiscali"},
+                     {"name": "card", "type": "bool", "label": "Numeri di carte"},
+                     {"name": "areas", "type": "areas", "label": "Zone da oscurare", "max": MAX_AREAS},
+                     {"name": "regex", "type": "text", "label": "Espressione regolare", "max_length": 500},
+                     {"name": "clean_metadata", "type": "bool", "label": "Togli anche autore, titolo e altri metadati",
+                      "default": True})),
+    PdfTool("sign", "Firma PDF", "Metti l'immagine della tua firma sulla pagina", "Firma", sign,
+            needs=(), modules=("pymupdf", "PIL"), sensitive=True,
+            options=({"name": "image", "type": "file", "label": "Immagine della firma (PNG o JPG)", "required": True,
+                      "accept": "image/png,image/jpeg,image/webp"},
+                     {"name": "area", "type": "areas", "label": "Posizione (vuoto = in basso a destra, ultima pagina)",
+                      "max": 1})),
+    PdfTool("compare", "Confronta PDF", "Le differenze tra due versioni: parole e zone cambiate", "Confronta", compare,
+            needs=(), modules=("pymupdf", "PIL"), min_files=2, max_files=2,
+            options=({"name": "dpi", "type": "number", "label": "Precisione (DPI)", "default": 72, "min": 36, "max": 200,
+                      "integer": True},)),
 )
 
 
 def available_tools() -> dict[str, PdfTool]:
     """Solo gli strumenti i cui programmi sono installati (fuori dal container alcuni possono mancare)."""
-    return {t.name: t for t in TOOLS if all(shutil.which(n) for n in t.needs)}
+    return {t.name: t for t in TOOLS if all(shutil.which(n) for n in t.needs)
+            and all(importlib.util.find_spec(m) for m in t.modules)}

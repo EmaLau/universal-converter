@@ -214,6 +214,7 @@ def test_merge_order(page):
     if not page.evaluate("P.some(t => t.name === 'merge')"):
         pytest.skip("strumento non disponibile qui")
     page.locator("#grid .tool", has_text="Unisci PDF").click()
+    expect(page.locator("#wtitle")).to_have_text("Unisci PDF")  # l'area di lavoro si apre con l'evento hashchange, dopo il clic
     page.set_input_files("#input", files(("a.pdf", b"%PDF-1.4")))
     expect(page.locator("#go")).to_be_disabled()
     page.set_input_files("#input", files(("b.pdf", b"%PDF-1.4")))
@@ -244,3 +245,65 @@ def test_phone_layout(browser, server):
         .filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).map(e => e.outerHTML.slice(0, 80))""")
     assert low == []
     ctx.close()
+
+
+def small_pdf(*texts):
+    fitz = pytest.importorskip("pymupdf")
+    with fitz.open() as d:
+        for t in texts:
+            d.new_page(width=300, height=400).insert_text((40, 60), t, fontsize=20)
+        return d.tobytes()
+
+
+def draw_zone(page, x0, y0, x1, y1):
+    img = page.locator(".zone .pg")
+    img.scroll_into_view_if_needed()
+    b = img.bounding_box()
+    page.mouse.move(b["x"] + x0 * b["width"], b["y"] + y0 * b["height"])
+    page.mouse.down()
+    page.mouse.move(b["x"] + x1 * b["width"], b["y"] + y1 * b["height"], steps=4)
+    page.mouse.up()
+
+
+def test_redact_with_a_drawn_zone(page):
+    fitz = pytest.importorskip("pymupdf")
+    page.evaluate("location.hash = 'pdf=redact'")
+    page.set_input_files("#input", files(("lettera.pdf", small_pdf("prima", "SEGRETO"))))
+    page.click("#opt-areas")
+    expect(page.locator(".zone .pg img")).to_be_visible()
+    page.click(".zone [aria-label='Pagina successiva']")
+    expect(page.locator(".zone")).to_contain_text("Pagina 2 di 2")
+    draw_zone(page, .05, .5, .9, .6)
+    draw_zone(page, .05, .08, .9, .2)
+    expect(page.locator(".zone .bx")).to_have_count(2)
+    page.locator(".zone .bx").first.click()  # premuta: la zona sparisce
+    expect(page.locator(".zone .bx")).to_have_count(1)
+    assert page.locator("#opt-clean_metadata").is_checked()
+    page.click("#go")
+    expect(page.locator("#files .ok")).to_contain_text("1 punto oscurato", timeout=20000)
+    with page.expect_download() as dl:
+        page.click("#files .dl")
+    with fitz.open(dl.value.path()) as d:
+        assert "prima" in d[0].get_text() and "SEGRETO" not in d[1].get_text()
+    # si scarica una volta sola e non resta nella cronologia
+    expect(page.locator("#files .row")).to_contain_text("Scaricato")
+    assert page.locator("#files .dl").count() == 0 and "lettera" not in (page.evaluate("localStorage['uc-history']") or "")
+
+
+def test_sign_and_compare(page):
+    buf = BytesIO()
+    pytest.importorskip("PIL.Image").new("RGB", (60, 30), "navy").save(buf, "PNG")
+    page.evaluate("location.hash = 'pdf=sign'")
+    page.set_input_files("#input", files(("a.pdf", small_pdf("uno", "due"))))
+    page.set_input_files("#opt-image", files(("firma.png", buf.getvalue())))
+    page.click("#opt-area")
+    expect(page.locator(".zone .pg img")).to_be_visible()
+    draw_zone(page, .1, .1, .3, .2)
+    draw_zone(page, .5, .5, .8, .6)  # una firma sola: la seconda prende il posto della prima
+    expect(page.locator(".zone .bx")).to_have_count(1)
+    page.click("#go")
+    expect(page.locator("#files .ok")).to_contain_text("firma a pagina 1", timeout=20000)
+    page.evaluate("location.hash = 'pdf=compare'")
+    page.set_input_files("#input", files(("v1.pdf", small_pdf("gatto")), ("v2.pdf", small_pdf("cane"))))
+    page.click("#go")
+    expect(page.locator("#files .row", has_text="v1-confronto.pdf").locator(".ok")).to_contain_text("1 pagina diversa", timeout=20000)

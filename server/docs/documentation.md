@@ -23,7 +23,7 @@ The project has three independent parts:
 - about **200 input extensions**;
 - more than **3,000 source → target combinations**;
 - **17 programs** (LibreOffice, FFmpeg, ImageMagick, Pandoc, Calibre, Poppler, Ghostscript, qpdf, OCRmyPDF with Tesseract, librsvg, LibRaw, img2pdf, pdf2docx, libarchive, 7-Zip, Xournal++, fontTools), plus data conversions written in Python;
-- **7 PDF tools**: merge, split, extract pages, remove pages, rotate, compress, OCR;
+- **10 PDF tools**: merge, split, extract pages, remove pages, rotate, compress, OCR, redact, sign, compare;
 - a self-test that actually runs every combination for its sample files (more than 300 conversions).
 
 # Supported formats
@@ -288,8 +288,15 @@ The **PDF** filter shows the PDF tools. They work like the conversions (drag the
 | **Ruota PDF** (rotate) | Rotates all pages, or only some | 90° clockwise, 180°, 90° counter-clockwise; pages (empty = all) |
 | **Comprimi PDF** (compress) | Recompresses images with Ghostscript. If the result is not smaller, you get the original back | Low (print quality), medium, high (smallest file) |
 | **OCR PDF** | Adds the recognised text under the page images (OCRmyPDF + Tesseract): scans become searchable and copyable | Languages (default `ita+eng`); redo OCR on pages that already have text |
+| **Oscura PDF** (redact) | Really removes words, personal data and areas: the text and the pixels under the black boxes are gone, not just covered | Words or phrases, one per line; email addresses, phone numbers, IBANs, Italian tax codes, card numbers; areas drawn on the page; regular expression; also remove the metadata (on by default) |
+| **Firma PDF** (sign) | Puts the image of your signature on the page. It is a picture, not a digital signature with a certificate | Image (PNG, JPG or WebP); position drawn on the page (empty = bottom right of the last page) |
+| **Confronta PDF** (compare) | The differences between two versions, page by page: words removed and added, changed areas | Precision, from 36 to 200 DPI (default 72) |
 
-Page ranges: `5` is one page, `1-3` a range, `8-` from page 8 to the end, separated by commas. With several files, every tool except merge runs once per file with the same options.
+Page ranges: `5` is one page, `1-3` a range, `8-` from page 8 to the end, separated by commas. With several files, every tool except merge and compare runs once per file with the same options.
+
+**Private files.** Redact and sign treat files and options as private: the options (words to remove, signature) are never written to the job's state and are forgotten when the job ends, the job does not survive a restart, and the result is deleted **after the first download**, or after one hour. Save it when you download it: a second download is not possible.
+
+A scan has no text to search: run OCR PDF first, or draw the areas. If nothing is found, the job says so and the PDF still contains everything. A redacted scan can be much larger than the original, because the images of the changed pages are saved again without loss: compress it afterwards.
 
 # API
 
@@ -332,6 +339,8 @@ curl -H "apikey: uconv_..." -F file=@report.docx -F target=pdf http://localhost:
 | `POST` | `/api/fetch` | Download a file from a web address, to convert it |
 | `POST` | `/api/jobs` | Create a job by uploading a file |
 | `GET` | `/api/pdf` | Available PDF tools and their options |
+| `POST` | `/api/pdf/info` | Pages, size and metadata of a PDF, at once |
+| `POST` | `/api/pdf/thumbs` | Thumbnails of the pages, at once |
 | `POST` | `/api/pdf/{tool}` | Start a PDF tool on one or more PDFs |
 | `GET` | `/api/jobs/{id}` | Job status |
 | `GET` | `/api/jobs/{id}/download` | Download the result |
@@ -537,16 +546,24 @@ The available PDF tools with their options (name, type, default, choices), in th
 
 ## `POST /api/pdf/{tool}`
 
-Starts a PDF tool: `merge`, `split`, `extract`, `remove`, `rotate`, `compress` or `ocr`. A `multipart/form-data` request with:
+Starts a PDF tool: `merge`, `split`, `extract`, `remove`, `rotate`, `compress`, `ocr`, `redact`, `sign` or `compare`. A `multipart/form-data` request with:
 
 | Field | Tools | Description |
 |---|---|---|
-| `files` | all | One PDF; for `merge` from 2 to 50, repeating the field in the desired order |
+| `files` | all | One PDF; for `merge` from 2 to 50, repeating the field in the desired order; for `compare` two, the old version first |
 | `pages` | `split`, `extract`, `remove`, `rotate` | Page ranges, e.g. `1-3, 5, 8-`; required for `extract` and `remove` |
 | `angle` | `rotate` | `90` (default), `180` or `270`, clockwise |
 | `level` | `compress` | `low`, `medium` (default) or `high` |
 | `lang` | `ocr` | Tesseract languages joined by `+` (default `ita+eng`); the image includes `ita`, `eng` and `osd` |
 | `force` | `ocr` | `true` to redo OCR on pages that already have text (by default they are left untouched) |
+| `terms` | `redact` | Words or phrases to remove, one per line |
+| `email`, `phone`, `iban`, `cf`, `card` | `redact` | `true` to remove that kind of data (`cf` = Italian tax code) |
+| `regex` | `redact` | Regular expression, up to 500 characters |
+| `areas` | `redact` | Areas to remove, as JSON: `[{"page": 1, "box": [x0, y0, x1, y1]}]`. Pages start at 1 (`0` = last); coordinates are fractions of the page from 0 to 1, from the top left |
+| `clean_metadata` | `redact` | `true` (default) also removes author, title and other metadata |
+| `image` | `sign` | Image of the signature, up to 20 MB; required |
+| `area` | `sign` | Position, one area in the same format as `areas` |
+| `dpi` | `compare` | Precision, from 36 to 200 (default 72) |
 | `meta` | all | Free text returned in the status |
 | `callback_url` | all | Webhook called when the job ends (see *Webhooks*) |
 
@@ -556,7 +573,19 @@ It returns `201` with the job status, which also has `tool`, `files` and, when u
 curl -s -F files=@a.pdf -F files=@b.pdf http://localhost:8080/api/pdf/merge
 curl -s -F files=@report.pdf -F pages="2-4" http://localhost:8080/api/pdf/extract
 curl -s -F files=@scan.pdf -F lang=ita+eng http://localhost:8080/api/pdf/ocr
+curl -s -F files=@contract.pdf -F terms="Mario Rossi" -F iban=true http://localhost:8080/api/pdf/redact
+curl -s -F files=@contract.pdf -F image=@signature.png http://localhost:8080/api/pdf/sign
+curl -s -F files=@old.pdf -F files=@new.pdf http://localhost:8080/api/pdf/compare
 ```
+
+Tools with `"sensitive": true` in `GET /api/pdf` (`redact` and `sign`) have `"once": true` in the job status: the first download deletes the job, and later calls return `404`.
+
+## `POST /api/pdf/info` and `POST /api/pdf/thumbs`
+
+They answer at once, without a job and without waiting in the queue; the file is deleted as soon as the answer is ready. Both take the PDF in the `file` field.
+
+- `info`: pages, protection, page size, metadata and number of form fields.
+- `thumbs`: JPEG thumbnails. Fields: `first` (first page, default 1), `count` (default 50, up to 1000), `width` in pixels (default 160, from 40 to 2000).
 
 ## Complete example with curl
 
@@ -868,6 +897,7 @@ server/
     webpage.py      web page -> clean article with embedded images
     transcribe.py   transcription with an OpenAI-compatible Whisper service
     pdftools.py     PDF tools (merge, split, rotate, compress, OCR...) and their options
+    pdfops.py       redact, sign, compare, information and thumbnails, run in a separate process with a memory limit
     entrypoint.sh   prepares the working folders and starts the server
     static/         web page (a single HTML file, no external dependencies)
   docs/             this documentation (the Italian file becomes /docs at build time)
