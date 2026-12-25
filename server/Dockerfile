@@ -11,6 +11,7 @@ LABEL org.opencontainers.image.title="Universal Converter" \
       org.opencontainers.image.source="https://github.com/EmaLau/universal-converter" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 
+# Pillow da pip: Debian trixie (11.1.0) non ha ancora le correzioni della 13.0.0, alcune critiche (JPEG, TIFF).
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 RUN apt-get update && apt-get install -y --no-install-recommends \
       python3 python3-pip python3-fastapi python3-uvicorn python3-img2pdf \
@@ -22,7 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       fonts-liberation fonts-dejavu-core fonts-crosextra-carlito fonts-crosextra-caladea fonts-noto-core \
       fonts-urw-base35 fonts-adf-gillius fonts-ebgaramond fonts-open-sans graphviz \
       ca-certificates tini \
-    && pip3 install --no-cache-dir --break-system-packages pymupdf==2.2 opencv-python-headless==5.1.0.95 pdf2docx==0.5.8 python-pptx==1.0.2 readability-lxml==0.9 extract-msg==0.58.2 python-multipart==0.0.37 \
+    && pip3 install --no-cache-dir --break-system-packages pymupdf==2.2 opencv-python-headless==5.1.0.95 pdf2docx==0.5.8 python-pptx==1.0.2 readability-lxml==0.9 extract-msg==0.58.2 python-multipart==0.0.37 pillow==13.0.0 \
     && pip3 install --no-cache-dir --no-deps --target /opt/pdfops pymupdf==1.26.5 \
     && rm -rf /var/lib/apt/lists/* /root/.cache
 

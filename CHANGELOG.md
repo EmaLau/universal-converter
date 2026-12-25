@@ -20,7 +20,8 @@ All notable changes to this project are documented here. The format follows
   line after a redaction could move.
 
 ### Security
-- python-multipart 0.0.37 (denial of service with crafted uploads). Pillow and Starlette come from Debian, with its fixes.
+- Pillow 13.0.0 in place of Debian's 11.1.0, which does not have the latest fixes yet (memory errors with crafted JPEG
+  and TIFF files), and python-multipart 0.0.37 (denial of service with crafted uploads).
 
 ## [2.8.0] - 2026-12-20
 
