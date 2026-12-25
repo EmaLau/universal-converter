@@ -97,6 +97,7 @@ _EN: list[tuple[str, str]] = [
     (r"1 foglio", "1 sheet"), (r"(\d+) fogli", r"\1 sheets"),
     (r"(\d+) di (\d+) raddrizzate", r"\1 of \2 straightened"),
     (r"1 immagine", "1 image"), (r"(\d+) immagini", r"\1 images"),
+    (r"1 pagina molto grande: risoluzione ridotta", "1 very large page: lower resolution"),
     (r"(\d+) pagine molto grandi: risoluzione ridotta", r"\1 very large pages: lower resolution"),
     # opzioni degli strumenti PDF
     (r"intervallo di pagine non valido: '(.*)' \(esempio: 1-3, 5, 8-\)", r"invalid page range: '\1' (example: 1-3, 5, 8-)"),

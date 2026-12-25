@@ -48,7 +48,7 @@ def server(tmp_path_factory):
     g.edges = [e for e in g.edges if e.src != "vtt"]
     g.add("vtt", "srt", slow, "Test", cost=0.1)
     g.rebuild()
-    app = create_app(Settings(work_dir=tmp_path_factory.mktemp("work"), plico_url=":30128"), g)
+    app = create_app(Settings(work_dir=tmp_path_factory.mktemp("work")), g)
     port = free_port()
     srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     t = threading.Thread(target=srv.run, daemon=True)
@@ -103,7 +103,7 @@ def test_cards(page):
     assert groups[:4] == ["Pagine", "Modifica", "Sicurezza", "Da e verso PDF"] and "Documenti" in groups and "Immagini" in groups and "Audio e video" in groups
     cards = page.locator("#grid .tool b").all_inner_texts()
     for name in ("PDF in Word", "PDF in PowerPoint", "Tabelle PDF in Excel", "Email in PDF",
-                 "Diagrammi in SVG", "Riordina pagine", "Altri strumenti PDF in Plico"):
+                 "Diagrammi in SVG", "Riordina pagine", "Più operazioni in fila"):
         assert name in cards, name
     assert cards.count("Immagini in PDF") == 1  # lo strumento prende il posto della conversione
     pdf = page.locator("#grid .gruppo", has=page.locator("h3", has_text="Da e verso PDF")).first
@@ -237,9 +237,9 @@ def test_phone_layout(browser, server):
     pg.locator("#coptbox summary").click()
     assert pg.evaluate(wide) <= 0
     pg.locator("#coptbox summary").click()
-    # riga con tutte le azioni: Anteprima, Apri in Plico, Scarica, Rimuovi
+    # riga con tutte le azioni: Anteprima, Scarica, Rimuovi
     pg.evaluate("""() => { Object.assign(items[0], {state: "done", job: "x", out_name: "risultato.pdf", size: 1000, preview: "image"}); renderFiles(); }""")
-    expect(pg.locator("#files .row").first).to_contain_text("Apri in Plico")
+    expect(pg.locator("#files .row").first).to_contain_text("Scarica")
     assert pg.evaluate(wide) <= 0
     low = pg.evaluate("""() => [...document.querySelectorAll("#work button, #work select, #drop button, #footer button")]
         .filter(e => e.offsetParent && e.getBoundingClientRect().height < 44).map(e => e.outerHTML.slice(0, 80))""")
@@ -420,3 +420,87 @@ def test_tools_fit_on_a_phone(browser, server, tool):
         expect(pg.locator(".zone .pg img")).to_be_visible()
     assert pg.evaluate("document.documentElement.scrollWidth") <= 360
     ctx.close()
+
+
+def add_step(scope, name):
+    scope.locator(".stepadd select").select_option(name)
+
+
+def test_chain_on_the_page(page):
+    """Più operazioni in fila: i passaggi si aggiungono, si spostano e si tolgono; il risultato si scarica."""
+    fitz = pytest.importorskip("pymupdf")
+    page.evaluate("location.hash = 'pdf=chain'")
+    page.set_input_files("#input", files(("atto.pdf", small_pdf("uno", "due"))))
+    box = page.locator(".stepsbox")
+    add_step(box, "stamp")
+    add_step(box, "rotate")
+    add_step(box, "metadata")
+    steps = box.locator(".step")
+    expect(steps).to_have_count(3)
+    steps.nth(2).get_by_label("Togli l'operazione").click()
+    steps.nth(1).get_by_label("Sposta su").click()
+    expect(steps.nth(0)).to_contain_text("Ruota")
+    steps.nth(1).get_by_label("Piè di pagina").fill("Foglio {n}")
+    page.locator("#go").click()
+    with page.expect_download() as d:
+        page.locator("#files .row").first.get_by_text("Scarica").click(timeout=20000)
+    assert d.value.suggested_filename == "atto-elaborato.pdf"
+    with fitz.open(d.value.path()) as doc:
+        assert doc[0].rotation == 90 and "Foglio 1" in doc[0].get_text() and "Foglio 2" in doc[1].get_text()
+
+
+def test_chain_without_steps_is_not_sent(page):
+    page.evaluate("location.hash = 'pdf=chain'")
+    page.set_input_files("#input", files(("atto.pdf", small_pdf("uno"))))
+    sent = []
+    page.on("request", lambda r: sent.append(r.url) if r.method == "POST" else None)
+    page.locator("#go").click()
+    page.wait_for_timeout(300)
+    assert sent == []
+
+
+def test_saved_chains_in_admin(browser, tmp_path):
+    """Pagina /admin: catena creata, modificata, usata dalla pagina principale ed eliminata; anche sul telefono."""
+    app = create_app(Settings(work_dir=tmp_path, admin_login=False), default_graph())
+    port = free_port()
+    srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    t = threading.Thread(target=srv.run, daemon=True)
+    t.start()
+    while not srv.started:
+        time.sleep(0.05)
+    ctx = browser.new_context(locale="it-IT", viewport={"width": 360, "height": 780}, has_touch=True, is_mobile=True)
+    pg = ctx.new_page()
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        pg.goto(f"http://127.0.0.1:{port}/admin")
+        panel = pg.locator("section, .card, .panel", has=pg.locator("h2", has_text="Catene di operazioni")).last
+        expect(panel).to_contain_text("Comprimi e numera")
+        pg.fill("#cname", "Da spedire")
+        add_step(panel, "protect")
+        panel.locator(".step input[type=password]").first.fill("segreta1")
+        add_step(panel, "compress")
+        assert pg.evaluate("document.documentElement.scrollWidth - 360") <= 0
+        panel.get_by_text("Salva la catena").click()
+        row = pg.locator("[data-c]", has_text="Da spedire")
+        expect(row).to_have_count(1)
+        row.locator("[data-cedit]").click()
+        expect(panel.locator(".step")).to_have_count(2)
+        assert panel.locator(".step input[type=password]").first.input_value() == "•••"  # la password non torna al browser
+        pg.fill("#cname", "Per la mail")
+        panel.get_by_text("Salva la catena").click()
+        row = pg.locator("[data-c]", has_text="Per la mail")
+        expect(row).to_have_count(1)
+        main = ctx.new_page()
+        main.goto(f"http://127.0.0.1:{port}/#pdf=chain")
+        main.set_input_files("#input", files(("a.pdf", b"%PDF-1.4")))
+        expect(main.locator("option", has_text="Per la mail")).to_have_count(1)
+        assert main.evaluate("document.documentElement.scrollWidth - 360") <= 0
+        row.locator("[data-cdel]").click()
+        row.locator("[data-cdel]").click()
+        expect(row).to_have_count(0)
+        assert errors == []
+    finally:
+        ctx.close()
+        srv.should_exit = True
+        t.join(5)

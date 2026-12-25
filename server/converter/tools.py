@@ -282,11 +282,39 @@ async def pdf_to_images(job: Job, inp: Path, out_ext: str, wd: Path) -> Path:
         rng = ["-f", str(first), "-l", str(min(last or total, total))]
     pages = wd / "pages"
     pages.mkdir()
-    await run(["pdftoppm", "-r", o.get("dpi") or "150", *rng, *fmt, str(inp), str(pages / "pagina")], timeout=1800)
+    dpi = int(o.get("dpi") or 150)
+    first, last = (int(rng[1]), int(rng[3])) if rng else (1, None)
+    # pagine enormi (tavole tecniche, poster) a una risoluzione piu' bassa: pdftoppm finirebbe la memoria o darebbe
+    # un'immagine vuota. Le altre si fanno tutte insieme, a gruppi di pagine vicine.
+    groups: list[list[int]] = []  # [prima, ultima, dpi]
+    for n, d in (await page_dpi(inp, dpi, first, last)).items():
+        if groups and groups[-1][2] == d:
+            groups[-1][1] = n
+        else:
+            groups.append([n, n, d])
+    for a, b, d in groups:
+        await run(["pdftoppm", "-r", str(d), "-f", str(a), "-l", str(b), *fmt, str(inp), str(pages / "pagina")], timeout=1800)
+    if low := sum(b - a + 1 for a, b, d in groups if d < dpi):
+        job.note = "1 pagina molto grande: risoluzione ridotta" if low == 1 else f"{low} pagine molto grandi: risoluzione ridotta"
     files = sorted(pages.iterdir())
     if not files:
         raise ConvError("nessuna pagina nel PDF")
     return files[0] if len(files) == 1 else zip_many(files, wd / "pagine.zip")
+
+
+MAX_PAGE_PIXELS = 100_000_000  # un foglio A0 a 250 DPI
+
+
+async def page_dpi(inp: Path, dpi: int, first: int = 1, last: int | None = None) -> dict[int, int]:
+    """Numero di pagina -> DPI che tengono l'immagine entro MAX_PAGE_PIXELS."""
+    out: dict[int, int] = {}
+
+    def line(text: str) -> None:
+        if m := re.match(r"Page\s+(\d+) size:\s+([\d.]+) x ([\d.]+)", text):
+            most = 72 * (MAX_PAGE_PIXELS / max(1.0, float(m[2]) * float(m[3]))) ** 0.5
+            out[int(m[1])] = min(dpi, max(1, int(most)))
+    await run(["pdfinfo", "-f", str(first), "-l", str(last or -1), str(inp)], timeout=600, on_line=line)
+    return out
 
 
 async def pdf_page_count(inp: Path) -> int:

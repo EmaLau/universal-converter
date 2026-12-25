@@ -258,7 +258,8 @@ async def stamp(job: Job, inputs: list[Path], opts: dict, wd: Path) -> tuple[Pat
 async def xournal(job: Job, inputs: list[Path], opts: dict, wd: Path) -> tuple[Path, str]:
     out, res = await pdfop("xournal", inputs, wd, {**opts, "name": stem_of(job.filename)})
     if res["reduced"]:
-        job.note = f"{res['reduced']} pagine molto grandi: risoluzione ridotta"
+        n = res["reduced"]
+        job.note = "1 pagina molto grande: risoluzione ridotta" if n == 1 else f"{n} pagine molto grandi: risoluzione ridotta"
     return out, f"{stem_of(job.filename)}{'.xopp' if opts['mode'] == 'images' else '-xournal.zip'}"
 
 

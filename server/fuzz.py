@@ -132,7 +132,8 @@ def tool_cases() -> list[tuple]:
     for tool, opts in (("organize", {"order": "1"}), ("metadata", {"clean": "true"}), ("stamp", {"numbers": "true"}), ("resize", {}),
                        ("nup", {}), ("fill", {"values": '{"a": "b"}'}), ("extract_images", {}), ("repair", {}), ("pdfa", {}),
                        ("xournal", {"mode": "images", "dpi": "300"}), ("redact", {"terms": "x"}), ("protect", {"password": "x"}),
-                       ("annotate", {"marks": '[{"page": 1, "type": "rect", "box": [0, 0, 1, 1]}]'})):
+                       ("annotate", {"marks": '[{"page": 1, "type": "rect", "box": [0, 0, 1, 1]}]'}),
+                       ("chain", {"steps": '[{"tool": "stamp", "options": {"footer": "x"}}, {"tool": "nup"}, {"tool": "convert", "target": "png"}]'})):
         out += [(tool, "random.pdf", rnd, opts), (tool, "page-loop.pdf", loop, opts), (tool, "huge-page.pdf", huge, opts)]
     for tool in ("images", "scan"):
         out += [(tool, "random.jpg", rnd, {}), (tool, "bomb.png", png_header_bomb(), {}), (tool, "random.heic", rnd, {})]

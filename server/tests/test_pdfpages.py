@@ -390,3 +390,27 @@ def test_slightly_damaged_pdf(client):
 def test_page_loop(client):
     from fuzz import pdf_page_loop
     assert failed(client, start(client, "nup", [pdf_page_loop()])) == "PDF danneggiato o non leggibile"
+
+
+@pytest.mark.skipif(not shutil.which("pdftoppm"), reason="serve Poppler")
+def test_huge_pages_become_smaller_images(tmp_path):
+    """Una tavola di 5 metri a 300 DPI sarebbe da 3,6 miliardi di pixel: la risoluzione cala solo per quella pagina."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from converter import tools
+    src = tmp_path / "tavola.pdf"
+    with fitz.open() as d:
+        for size in (200, 200, 14400, 200):
+            d.new_page(width=size, height=size)
+        d.save(src)
+    job = SimpleNamespace(options={"dpi": "300"}, target="png", note="")
+    wd = tmp_path / "w"
+    wd.mkdir()
+    out = asyncio.run(tools.pdf_to_images(job, src, "png", wd))
+    with zipfile.ZipFile(out) as z:
+        assert z.namelist() == [f"pagina-{n}.png" for n in range(1, 5)]
+        Image.MAX_IMAGE_PIXELS = None
+        sizes = [Image.open(io.BytesIO(z.read(n))).size[0] for n in z.namelist()]
+    assert sizes[0] == sizes[1] == sizes[3] == 834 and 9000 < sizes[2] <= 10001, sizes
+    assert job.note == "1 pagina molto grande: risoluzione ridotta"

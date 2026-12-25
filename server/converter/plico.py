@@ -39,7 +39,7 @@ NAMES = {"merge": "-unito.pdf", "organize": "-modificato.pdf", "rotate": "-ruota
          "sign": "-firmato.pdf", "annotate": "-annotato.pdf", "fill": "-compilato.pdf", "redact": "-oscurato.pdf",
          "scan": "-scansione.pdf", "chain": "-elaborato.pdf"}
 # numero contenuto nella nota del lavoro -> intestazione con cui lo dava Plico
-COUNTS = {"redact": "X-Redactions", "fill": "X-Fields-Filled", "compare": "X-Pages-Changed", "scan": "X-Pages-Straightened"}
+COUNTS = {"redact": "X-Redactions", "fill": "X-Fields-Filled", "compare": "X-Pages-Changed", "scan": "X-Pages-Straightened", "pdf2img": "X-Dpi-Reduced"}
 
 
 class PlicoError(ValueError):
@@ -222,7 +222,8 @@ def add_routes(app: FastAPI, ctx: "AppContext") -> None:
             headers |= {"X-Size-Before": str(size), "X-Size-After": str(min(size, after))}
         elif op in COUNTS:
             m = re.match(r"\d+", job.note)
-            headers[COUNTS[op]] = m[0] if m else "0"
+            if m or op != "pdf2img":
+                headers[COUNTS[op]] = m[0] if m else "0"
         headers["Access-Control-Expose-Headers"] = ", ".join(k for k in headers if k.startswith("X-")) or "Deprecation"
         media = {"pdf": "application/pdf", "zip": "application/zip", "txt": "text/plain; charset=utf-8", "png": "image/png",
                  "jpg": "image/jpeg"}.get(ext_of(name), "application/octet-stream")
