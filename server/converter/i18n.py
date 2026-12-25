@@ -83,6 +83,7 @@ _EN: list[tuple[str, str]] = [
     (r"immagine non leggibile: (.*)", r"unreadable image: \1"),
     (r"immagine della filigrana non leggibile", "unreadable watermark image"),
     (r"password sbagliata", "wrong password"),
+    (r"immagine troppo grande", "image too large"),
     (r"i margini sono troppo grandi per la pagina (\d+)", r"the margins are too large for page \1"),
     (r"nel PDF non ci sono campi con questi nomi", "the PDF has no fields with these names"),
     (r"nel PDF non ci sono immagini da estrarre", "the PDF has no images to extract"),

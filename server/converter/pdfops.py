@@ -47,6 +47,7 @@ class OpError(Exception):
 def open_pdf(path: str | Path) -> fitz.Document:
     try:
         doc = fitz.open(path, filetype="pdf")
+        count = 0 if doc.needs_pass else doc.page_count
     except Exception as e:
         if is_memory_error(e):
             raise
@@ -54,7 +55,7 @@ def open_pdf(path: str | Path) -> fitz.Document:
     if doc.needs_pass:
         doc.close()
         raise OpError("il PDF e' protetto da password: togli prima la password")
-    if not doc.page_count:
+    if not count:
         doc.close()
         raise OpError("nessuna pagina nel PDF")
     return doc
@@ -813,6 +814,13 @@ def main() -> int:
     except OpError as e:
         res = {"error": str(e)}
     except Exception as e:
+        # errori delle librerie su file rovinati: un messaggio chiaro, senza il testo dell'eccezione
+        kind = type(e)
+        known = ("PDF danneggiato o non leggibile" if kind.__name__.startswith("FzError") and not is_memory_error(e) else
+                 "immagine troppo grande" if kind.__name__ == "DecompressionBombError" or kind.__module__ == "cv2" else "")
+        if known:
+            Path(req["result"]).write_text(json.dumps({"error": known}), encoding="utf-8")
+            return 0
         if not is_memory_error(e):
             # senza il testo dell'eccezione, che potrebbe contenere pezzi del documento
             print(f"{type(e).__name__} in {req['op']}")

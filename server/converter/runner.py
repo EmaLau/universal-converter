@@ -83,7 +83,7 @@ async def run(cmd: list[str], *, timeout: int = 1800, cwd: Path | None = None,
     if proc.returncode == -signal.SIGXFSZ:
         gb = FILE_SIZE_LIMIT / 1024**3
         raise ConvError(f"{name} ha superato la dimensione massima di un file ({gb:g} GB)")
-    if proc.returncode != 0:
+    if proc.returncode != 0 and (name, proc.returncode) != ("qpdf", 3):  # 3 = riuscito con avvisi (PDF un po' rovinato)
         msg = "\n".join(line for line in tail if line.strip())[-600:]
         if limit_memory and MEMORY_LIMIT and ("MemoryError" in msg or "std::bad_alloc" in msg or proc.returncode == -9):
             raise ConvError(f"{name} ha superato la memoria massima ({MEMORY_LIMIT / 1024**3:g} GB)")

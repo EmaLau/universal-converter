@@ -131,7 +131,7 @@ def tool_cases() -> list[tuple]:
     out = []
     for tool, opts in (("organize", {"order": "1"}), ("metadata", {"clean": "true"}), ("stamp", {"numbers": "true"}), ("resize", {}),
                        ("nup", {}), ("fill", {"values": '{"a": "b"}'}), ("extract_images", {}), ("repair", {}), ("pdfa", {}),
-                       ("xournal", {"mode": "images", "dpi": "300"}), ("redact", {"words": "x"}), ("protect", {"password": "x"}),
+                       ("xournal", {"mode": "images", "dpi": "300"}), ("redact", {"terms": "x"}), ("protect", {"password": "x"}),
                        ("annotate", {"marks": '[{"page": 1, "type": "rect", "box": [0, 0, 1, 1]}]'})):
         out += [(tool, "random.pdf", rnd, opts), (tool, "page-loop.pdf", loop, opts), (tool, "huge-page.pdf", huge, opts)]
     for tool in ("images", "scan"):

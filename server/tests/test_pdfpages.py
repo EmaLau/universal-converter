@@ -355,3 +355,17 @@ def test_pdfa(client):
         assert "pdfaid:part" in d.xref_stream(d.xref_xml_metadata()).decode() if hasattr(d, "xref_xml_metadata") and d.xref_xml_metadata() \
             else "pdfaid" in d.get_xml_metadata()
         assert "archivio" in d[0].get_text()
+
+
+@qpdf
+def test_slightly_damaged_pdf(client):
+    """qpdf esce con 3 quando riesce ma con avvisi: il risultato e' buono."""
+    src = pdf("uno", "due")
+    bad = src[:src.rindex(b"startxref")] + b"startxref\n7\n%%EOF\n"
+    for tool, opts in (("extract", {"pages": "2"}), ("organize", {"order": "2"})):
+        assert texts(done(client, start(client, tool, [bad], opts))[1]) == ["due"]
+
+
+def test_page_loop(client):
+    from fuzz import pdf_page_loop
+    assert failed(client, start(client, "nup", [pdf_page_loop()])) == "PDF danneggiato o non leggibile"

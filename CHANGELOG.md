@@ -21,6 +21,9 @@ All notable changes to this project are documented here. The format follows
 - **Private files**: the results of redact, sign, protect, unlock and fill are deleted after the first download, or after one hour; their
   options are never written to disk.
 
+### Fixed
+- Slightly damaged PDFs that qpdf can read with a warning no longer make merge, split, extract, remove and rotate fail.
+
 ### Changed
 - The home page has two parts, *PDF tools* and *Convert*, and the PDF tools are in four groups.
 - *Compress*, low level: 220 DPI images, smaller than before.
