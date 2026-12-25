@@ -34,7 +34,6 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 - Slightly damaged PDFs that qpdf can read with a warning no longer make merge, split, extract, remove and rotate fail.
 - PDF → JPG and PNG: huge pages (posters, technical drawings) no longer give an empty image; the resolution is lowered for those pages.
-
 - `/admin` on a phone: long menus in the saved chains no longer go past the screen.
 
 ### Removed
@@ -309,7 +308,7 @@ All notable changes to this project are documented here. The format follows
 First public release: about 200 formats and more than 3,000 combinations with chained conversions, web page,
 JSON API, Nextcloud app "Converti in" and automatic PDFs for Nextcloud.
 
-[Unreleased]: https://github.com/EmaLau/universal-converter/compare/v2.8.1...HEAD
+[Unreleased]: https://github.com/EmaLau/universal-converter/compare/v3.0.0...HEAD
 [3.0.0]: https://github.com/EmaLau/universal-converter/compare/v2.8.1...v3.0.0
 [2.8.1]: https://github.com/EmaLau/universal-converter/compare/v2.8.0...v2.8.1
 [2.8.0]: https://github.com/EmaLau/universal-converter/compare/v2.7.0...v2.8.0
