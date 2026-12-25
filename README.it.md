@@ -25,6 +25,10 @@
 |---|---|---|
 | ![Quattro file convertiti in PDF, WEBP e XLSX](docs/screenshot-convert.png) | ![Unisci PDF con le frecce per l'ordine](docs/screenshot-pdf-merge.png) | ![Il sottomenu Converti in di Nextcloud File](docs/screenshot-nextcloud.png) |
 
+| Più operazioni in fila | Nextcloud: tasto destro → Strumenti PDF |
+|---|---|
+| ![OCR, compressione e conversione in un colpo solo](docs/screenshot-chain.png) | ![Il sottomenu Strumenti PDF di Nextcloud File](docs/screenshot-nextcloud-pdf.png) |
+
 Le schermate mostrano l'interfaccia in inglese; con il selettore IT / EN (o un browser in italiano) è tutta in italiano.
 
 ## Funzionalità
@@ -34,13 +38,14 @@ Le schermate mostrano l'interfaccia in inglese; con il selettore IT / EN (o un b
 - **Anteprima prima di scaricare** (immagini, prima pagina dei documenti, audio e video, testo), **conversioni recenti**, **incolla** dagli appunti, conversione **da un indirizzo web** e **app installabile** con il menu Condividi del sistema.
 - **Oltre ai formati**: slide in PDF in **PowerPoint** modificabile, PDF in Word *identico all'originale*, **tabelle dei PDF** in Excel/CSV, **pagine web** come articoli puliti con le immagini (PDF, Word, Markdown), **trascrizione di audio e video** in testo o sottotitoli con un servizio Whisper locale facoltativo, e **conversioni in blocco** di interi archivi e cartelle.
 - **Risultati migliori da soli**: OCR automatico delle scansioni, sostituti liberi dei caratteri commerciali (Gill Sans, Century Gothic, Garamond…) e una cartella per i propri, controllo delle pagine dopo PDF → Word, sottotitoli estratti dai video o aggiunti, un CSV per foglio, email (EML, MSG) in PDF, diagrammi Graphviz.
-- **Strumenti PDF**: unisci più PDF nell'ordine scelto, dividi per pagina o per intervallo, estrai o togli pagine, ruota, comprimi e fai l'**OCR** delle scansioni per renderle ricercabili (Tesseract, con italiano e inglese).
+- **Strumenti PDF**: unisci più PDF nell'ordine scelto, dividi per pagina o per intervallo, estrai o togli pagine, ruota, comprimi e fai l'**OCR** delle scansioni per renderle ricercabili (Tesseract, con italiano e inglese); **oscura** davvero parole, dati personali e zone, metti la tua **firma**, **confronta** due versioni; e poi riordina le pagine, password, numeri e filigrana, annotazioni, moduli, scanner, PDF/A, riparazione: **25 strumenti** in tutto.
+- **Catene di operazioni**: OCR, numeri di pagina e compressione in un colpo solo; si salvano con un nome e si usano dalla pagina web, dall'API e da Nextcloud. Con la **cartella magica** i file messi in una cartella di Nextcloud vengono elaborati da soli.
 - **Conversioni a catena**: se non esiste un programma che converte direttamente, il server trova il percorso più breve. Markdown → PDF diventa Pandoc + LibreOffice, JSON → Excel diventa JSON → CSV → XLSX.
 - **Veloce dove si può**: i video già compatibili vengono copiati senza ricodifica, in pochi secondi.
 - **API JSON** per script e altre applicazioni, con **chiavi API** (permessi per funzione, revocabili, gestite nella pagina `/admin`) e documentazione interattiva su `/apidocs`.
-- **App Nextcloud** (facoltativa): tasto destro su un file → **Converti in ▸ formato**, e il risultato appare accanto all'originale.
+- **App Nextcloud** (facoltativa): tasto destro su un file → **Converti in ▸ formato**, o su un PDF → **Strumenti PDF ▸ …** (unisci, comprimi, OCR, password, le tue catene), e il risultato appare accanto all'originale.
 - **PDF automatici** (facoltativi) accanto agli appunti Xournal++ e ai documenti Office in Nextcloud.
-- **Integrazioni**: webhook a fine lavoro (firmati con HMAC), limiti per chiave API (lavori contemporanei, MB al giorno), metriche Prometheus su `/metrics` e il progetto gemello [Plico](https://github.com/EmaLau/plico) per gli strumenti PDF avanzati: *Apri in Plico* su ogni risultato PDF.
+- **Integrazioni**: webhook a fine lavoro (firmati con HMAC), limiti per chiave API (lavori contemporanei, MB al giorno), metriche Prometheus su `/metrics` e i vecchi indirizzi API di [Plico](https://github.com/EmaLau/plico), il progetto per i PDF che ora fa parte di questo ([come passare](server/docs/documentazione.md#passare-da-plico)).
 - **Robusto**: coda con limite di conversioni contemporanee, tempi massimi, limite di dimensione sui file creati, pulizia automatica e una prova con file malformati su ogni immagine.
 
 | Categoria | Alcuni formati |
@@ -65,6 +70,8 @@ docker compose up -d
 Apri <http://localhost:8080>. La documentazione completa, in italiano e in inglese, è su <http://localhost:8080/docs>. L’interfaccia segue la lingua del browser e ha un selettore IT / EN nell’intestazione.
 
 Per costruire l'immagine da te (altre architetture, oppure un altro ID utente con `CONVERTER_UID`/`CONVERTER_GID`) usa `docker compose up -d --build`. La prima build scarica LibreOffice, FFmpeg, Calibre e gli altri programmi: richiede qualche minuto.
+
+**Ti servono solo gli strumenti PDF?** Il tag `pdf` occupa meno della metà (senza LibreOffice, Calibre e FFmpeg): `CONVERTER_TAG=pdf docker compose up -d`.
 
 Senza clonare il repository basta un comando: `docker run -d -p 127.0.0.1:8080:8080 -v converter-work:/work ghcr.io/emalau/universal-converter:latest`.
 
@@ -113,7 +120,7 @@ curl -s -F files=@scansione.pdf -F lang=ita+eng http://localhost:8080/api/pdf/oc
 curl -s -F files=@pesante.pdf -F level=high http://localhost:8080/api/pdf/compress
 ```
 
-Strumenti: `merge`, `split`, `extract`, `remove`, `rotate`, `compress`, `ocr` (elenco e opzioni su `GET /api/pdf`).
+Strumenti: `merge`, `split`, `extract`, `remove`, `rotate`, `compress`, `ocr`, `redact`, `sign`, `organize`, `stamp` e altri (elenco e opzioni su `GET /api/pdf`).
 
 Altri endpoint: `GET /api/formats` (formati supportati), `GET /api/plan/{da}/{a}` (passaggi previsti), `DELETE /api/jobs/{id}` (cancella subito), `GET /healthz`. I dettagli sono nella [documentazione dell'API](server/docs/documentazione.md#api) e, su ogni server, in `/apidocs`.
 

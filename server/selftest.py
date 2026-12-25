@@ -4,7 +4,7 @@ Dentro il container (dove ci sono gli strumenti per creare i file di prova):
     docker compose exec converter python3 /app/selftest.py [--all] [--write-disabled]
 
 Senza --all prova un campione rappresentativo; con --all ogni coppia sorgente -> destinazione dei campioni.
-Prova anche gli strumenti PDF disponibili (unire, dividere, estrarre, togliere, ruotare, comprimere, OCR),
+Prova anche gli strumenti PDF disponibili (unire, dividere, estrarre, togliere, ruotare, comprimere, OCR) e le catene,
 alcune conversioni con le opzioni (qualita', dimensione, taglio, pagine, impaginazione delle slide),
 le tabelle di un PDF, una conversione in blocco (ZIP -> ZIP) e le anteprime dei risultati.
 Con --write-disabled salva le conversioni fallite in WORK_DIR/disabled.json: al prossimo avvio il server
@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
@@ -81,6 +82,23 @@ def check_fonts() -> tuple[int, list]:
 
 def sh(d: Path, *cmd: str) -> None:
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=d)
+
+
+def make_pdf_samples(d: Path) -> None:
+    """I campioni dell'immagine "solo PDF", senza Pandoc, ImageMagick e gli altri programmi."""
+    import pymupdf
+    make_table_pdf(d / "tabella.pdf")
+    with pymupdf.open() as doc:
+        doc.new_page(width=320, height=200).insert_text((20, 100), "Testo da riconoscere", fontsize=24)
+        doc.save(d / "s.pdf")
+        pix = doc[0].get_pixmap(dpi=200)
+        pix.save(d / "s.png")
+        pix.save(d / "s.jpg")
+        doc.new_page(width=320, height=200)
+        doc.delete_page(0)
+        doc[0].insert_image(doc[0].rect, filename=str(d / "s.png"))
+        doc.save(d / "scan.pdf")
+    sh(d, "gs", "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=eps2write", "-sOutputFile=s.eps", "s.pdf")
 
 
 def make_samples(d: Path) -> None:
@@ -149,7 +167,7 @@ class Api:
         with urllib.request.urlopen(urllib.request.Request(self.base + path, headers=self.auth), timeout=30) as r:
             return json.load(r)
 
-    def post(self, url: str, fields: dict[str, str], files: list[tuple[str, Path]]) -> dict:
+    def post(self, url: str, fields: dict[str, str], files: list[tuple[str, Path]], raw: bool = False):
         b = uuid.uuid4().hex
         body = b"".join(f"--{b}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode()
                         for k, v in fields.items())
@@ -158,8 +176,8 @@ class Api:
                      "Content-Type: application/octet-stream\r\n\r\n").encode() + path.read_bytes() + b"\r\n"
         body += f"--{b}--\r\n".encode()
         req = urllib.request.Request(self.base + url, body, {"Content-Type": f"multipart/form-data; boundary={b}", **self.auth})
-        with urllib.request.urlopen(req, timeout=120) as r:
-            return json.load(r)
+        with urllib.request.urlopen(req, timeout=300) as r:
+            return r.read() if raw else json.load(r)
 
     def post_file(self, path: Path, target: str) -> dict:
         return self.post("/api/jobs", {"target": target}, [("file", path)])
@@ -177,14 +195,48 @@ class Api:
         return {"state": "error", "error": "tempo del test scaduto"}
 
 
+def form_pdf() -> bytes:
+    """Un PDF con un campo di testo «nome», scritto a mano: qui non serve nessuna libreria."""
+    objs = [b"<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[4 0 R]/DA(/Helv 12 Tf 0 g)/DR<</Font<</Helv 5 0 R>>>>>>>>",
+            b"<</Type/Pages/Kids[3 0 R]/Count 1>>", b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Annots[4 0 R]>>",
+            b"<</Type/Annot/Subtype/Widget/FT/Tx/T(nome)/F 4/P 3 0 R/Rect[20 150 200 170]/DA(/Helv 12 Tf 0 g)>>",
+            b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>"]
+    out, at = b"%PDF-1.7\n", []
+    for i, o in enumerate(objs, 1):
+        at.append(len(out))
+        out += b"%d 0 obj%sendobj\n" % (i, o)
+    table = b"".join(b"%010d 00000 n \n" % a for a in at)
+    return out + b"xref\n0 6\n0000000000 65535 f \n" + table + b"trailer<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n" % len(out)
+
+
 def pdf_cases(d: Path) -> list[tuple[str, dict, list[Path]]]:
     one, scan = d / "s.pdf", d / "scan.pdf"
     three = d / "tre.pdf"
     sh(d, "qpdf", "--empty", "--pages", "s.pdf", "s.pdf", "scan.pdf", "--", "tre.pdf")
+    locked, broken, form = d / "chiuso.pdf", d / "rotto.pdf", d / "modulo.pdf"
+    sh(d, "qpdf", "--encrypt", "prova", "prova", "256", "--", "tre.pdf", "chiuso.pdf")
+    data = three.read_bytes()
+    broken.write_bytes(data[:data.rindex(b"startxref")])  # senza la fine: molti lettori non lo aprono
+    form.write_bytes(form_pdf())
     return [("merge", {}, [one, scan]), ("split", {}, [three]), ("split", {"pages": "1-2, 3"}, [three]),
             ("extract", {"pages": "2-"}, [three]), ("remove", {"pages": "1"}, [three]),
             ("rotate", {"angle": "90", "pages": "1"}, [three]), ("compress", {"level": "high"}, [three]),
-            ("ocr", {"lang": "ita+eng"}, [scan])]
+            ("ocr", {"lang": "ita+eng"}, [scan]), ("redact", {"areas": '[{"page": 1, "box": [0, 0, 1, 0.5]}]'}, [three]), ("compare", {}, [three, one]),
+            ("sign", {"image": d / "s.png"}, [three]), ("sign", {"image": d / "s.png"}, [scan]),
+            ("merge", {}, [one, d / "s.jpg"]), ("split", {"every": "2"}, [three]), ("compress", {"level": "low", "gray": "true"}, [three]),
+            ("ocr", {"lang": "ita", "deskew": "true"}, [scan]), ("organize", {"order": "3, 1r90, 1"}, [three]),
+            ("protect", {"password": "prova"}, [three]), ("unlock", {"password": "prova"}, [locked]),
+            ("metadata", {"title": "Prova", "clean": "true"}, [three]),
+            ("stamp", {"numbers": "true", "watermark": "BOZZA", "header": "{file}", "logo": d / "s.png"}, [three]),
+            ("annotate", {"marks": '[{"page": 1, "type": "rect", "box": [0.1, 0.1, 0.4, 0.3]}, {"page": 2, "type": "text", "box": [0.1, 0.5, 0.6, 0.6], "text": "ciao"}]'}, [three]),
+            ("fill", {"values": '{"nome": "Prova"}', "flatten": "true"}, [form]),
+            ("resize", {"paper": "a5"}, [three]), ("resize", {"mode": "trim"}, [three]), ("nup", {"layout": "2"}, [three]),
+            ("nup", {"layout": "booklet"}, [three]), ("images", {"paper": "a4"}, [d / "s.png", d / "s.jpg"]),
+            ("scan", {"mode": "bw"}, [d / "s.jpg"]), ("extract_images", {}, [scan]), ("xournal", {}, [three]),
+            ("xournal", {"mode": "images"}, [three]), ("pdfa", {}, [three]), ("repair", {}, [broken]),
+            ("chain", {"steps": json.dumps([{"tool": "ocr"}, {"tool": "stamp", "options": {"numbers": True}}, {"tool": "compress"},
+                                            {"tool": "convert", "target": "txt"}])}, [scan]),
+            ("chain", {"steps": '[{"tool": "resize", "options": {"paper": "a5"}}, {"tool": "pdfa"}]'}, [d / "s.jpg", three])]
 
 
 def run_pdf_tools(api: Api, d: Path) -> tuple[int, list]:
@@ -194,9 +246,11 @@ def run_pdf_tools(api: Api, d: Path) -> tuple[int, list]:
         if tool not in available:
             print(f"--   pdf {tool:8} non disponibile su questo server")
             continue
-        label = f"pdf {tool:8} {' '.join(f'{k}={v}' for k, v in opts.items())}"
+        label = f"pdf {tool:8} {' '.join(f'{k}={getattr(v, "name", v)}' for k, v in opts.items())[:90]}"
         try:
-            st = api.wait(api.post(f"/api/pdf/{tool}", opts, [("files", f) for f in files])["id"])
+            extra = [(k, v) for k, v in opts.items() if isinstance(v, Path)]  # opzioni che sono file (firma)
+            st = api.wait(api.post(f"/api/pdf/{tool}", {k: v for k, v in opts.items() if not isinstance(v, Path)},
+                                   [("files", f) for f in files] + extra)["id"])
         except Exception as e:  # noqa: BLE001
             st = {"state": "error", "error": str(e)}
         if st["state"] == "done":
@@ -230,13 +284,35 @@ def option_cases(d: Path) -> list[tuple[Path, str, dict]]:
             (d / "s.docx", "pdf", {}), (d / "s.md", "html", {}), (d / "s.avi", "avi", {})]
 
 
+def run_plico(api: Api, d: Path) -> tuple[int, list]:
+    """I vecchi indirizzi di Plico (se accesi) rispondono subito con il file."""
+    ok, failed = 0, []
+    for op, fields, name, start in (("compress", {"level": "high"}, "tre.pdf", b"%PDF"), ("split", {"mode": "every"}, "tre.pdf", b"PK"),
+                                    ("pdf2img", {"format": "jpg", "dpi": "72", "ranges": "1"}, "tre.pdf", b"\xff\xd8"),
+                                    ("chain", {"steps": '[{"op": "rotate", "angle": 90}, {"op": "repair"}]'}, "tre.pdf", b"%PDF")):
+        try:
+            data = api.post(f"/api/{op}", fields, [("files" if op == "chain" else "file", d / name)], raw=True)
+            good = data.startswith(start)
+        except urllib.error.HTTPError as e:
+            if e.code in (404, 405):
+                print("--   vecchi indirizzi di Plico spenti (PLICO_API)")
+                return 0, []
+            data, good = e.read()[:200], False
+        ok += good
+        print(f"{'ok  ' if good else 'FAIL'} Plico /api/{op:9} {len(data):>9} B{'' if good else f'  {data[:200]!r}'}")
+        if not good:
+            failed.append(["plico", op])
+    return ok, failed
+
+
 def run_options(api: Api, d: Path) -> tuple[int, list]:
     """Conversioni con le opzioni e anteprima di ogni risultato (se il server le ha)."""
     ok, failed = 0, []
+    formats = api.get("/api/formats")
     for f, target, opts, *extra in option_cases(d):
         extra_files = extra[0] if extra else []
         label = f"{f.name:8} -> {target:4} {json.dumps(opts)[:30]}{' +' + extra_files[0][1].name if extra_files else ''}"
-        if not f.exists():
+        if not f.exists() or (formats.get("edition") == "pdf" and target not in formats["inputs"].get(f.suffix[1:], [])):
             continue
         try:
             fields = {"target": target, **({"options": json.dumps(opts)} if opts else {})}
@@ -271,8 +347,10 @@ def main() -> int:
     d = Path(tempfile.mkdtemp(prefix="selftest-"))
     pdf_failed: list = []
     try:
-        make_samples(d)
-        formats = api.get("/api/formats")["inputs"]
+        formats = api.get("/api/formats")
+        only_pdf = formats.get("edition") == "pdf"
+        (make_pdf_samples if only_pdf else make_samples)(d)
+        formats = formats["inputs"]
         pairs = []
         for f in sorted(d.glob("s.*")):
             src = f.name[2:]
@@ -299,10 +377,13 @@ def main() -> int:
                 api.delete(job)
         pdf_ok, pdf_failed = run_pdf_tools(api, d)
         ok += pdf_ok
+        old_ok, old_failed = run_plico(api, d)
+        ok += old_ok
+        pdf_failed += old_failed
         opt_ok, opt_failed = run_options(api, d)
         ok += opt_ok
         pdf_failed += opt_failed
-        if shutil.which("fc-match") and Path("/etc/fonts/conf.d/60-universal-converter.conf").exists():
+        if not only_pdf and shutil.which("fc-match") and Path("/etc/fonts/conf.d/60-universal-converter.conf").exists():
             font_ok, font_failed = check_fonts()  # solo dentro l'immagine, dove gira il servizio
             ok += font_ok
             pdf_failed += font_failed

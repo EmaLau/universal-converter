@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Convertitore</title>
 <script src="static/i18n.js"></script>
+<script src="static/steps.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="static/apple-touch-icon.png">
 <meta name="theme-color" content="#fffdf7" media="(prefers-color-scheme: light)">
@@ -189,6 +190,27 @@ a.tool{text-decoration:none} .tool .va{font-size:.8125rem;opacity:.7}
 .presets label{display:flex;align-items:center;gap:12px;flex:1 1 260px} .presets input[type=text]{flex:1 1 180px;width:auto}
 .field input[type=text]{max-width:220px} .field input[type=checkbox]{flex:none} .field>span:first-child{flex:1 1 45%}
 .field .pop{min-width:0;flex:0 1 auto} .field .pop select{width:100%;max-width:280px}
+.field input[type=number]{width:110px} .field.area-text{display:block} .field.area-text textarea{display:block;width:100%;margin-top:8px;min-height:84px;font:inherit;color:inherit;background:var(--carta);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;resize:vertical}
+.zone{padding:0 0 14px} .zone .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px} .zone .bar .sp{flex:1}
+.zone .pg{position:relative;width:fit-content;max-width:100%;margin:auto;border:1.5px solid var(--line);touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.zone .pg img{display:block;max-width:100%;max-height:75vh;pointer-events:none}
+.zone .bx{position:absolute;padding:0;border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 30%,transparent);cursor:pointer}
+.zone .pg svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.zone .bx[data-kind]{border-color:var(--c);background:transparent;color:var(--c);font-size:.75rem;text-align:left;overflow:hidden} .zone .bx[data-kind=highlight]{background:color-mix(in srgb,var(--c) 40%,transparent);border-width:1px}
+.zone .bx[data-kind=ink],.zone .bx[data-kind=arrow]{border:1px dashed color-mix(in srgb,var(--c) 45%,transparent)} .zone .bx[data-kind=note]{min-width:22px;min-height:22px;background:var(--c)} .zone .bx[data-kind=note] span{display:none}
+.zone input[type=color],.field input[type=color]{width:48px;height:40px;padding:2px;border:1.5px solid var(--line);border-radius:10px;background:var(--carta)} .zone .words{flex:1 1 220px;min-width:0;min-height:40px}
+.pad{display:block;width:100%;aspect-ratio:3;background:#fff;border:1.5px dashed var(--line);border-radius:12px;touch-action:none;cursor:crosshair;margin-bottom:12px}
+.mini{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:12px} .mini li:not(.sub){display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;border:1.5px solid var(--line);border-radius:12px;font-size:.875rem;cursor:grab}
+.mini .th{height:150px;width:150px;display:grid;place-items:center} .mini img{max-width:150px;max-height:150px;border:1px solid var(--line)} .mini .bar{display:flex;gap:0}
+.field input[type=file]{min-width:0;max-width:100%;font-size:.875rem} .field .actions .fname2{white-space:nowrap} .field:has(.fname2){flex-wrap:wrap}
+.field input[type=number]{min-height:44px;border:1.5px solid var(--line);border-radius:12px;background:var(--carta);color:inherit;padding:8px 14px;font:inherit}
+@media (max-width:560px){ .field:has(>input[type=file]){flex-wrap:wrap} .field:has(>input[type=file])>span:first-child{flex-basis:100%} .mini{grid-template-columns:repeat(2,minmax(0,1fr))} .mini li:not(.sub){padding:8px 2px} .mini .th{width:110px;height:120px} .mini img{max-width:110px;max-height:120px} .mini .ibtn{width:36px} }
+@media (min-width:1000px){ .tools.quattro{grid-template-columns:repeat(4,1fr)} }
+.steps{list-style:none;margin:0;padding:0;counter-reset:st} .step{border-top:1px solid var(--line);padding:8px 0;counter-increment:st} .step .field{border-top:0;min-height:52px;padding:4px 0 4px 34px}
+.stephead{display:flex;align-items:center;gap:2px} .stephead b{flex:1;min-width:0;display:flex;align-items:center} .stephead b::before{content:counter(st);flex:none;display:inline-grid;place-items:center;width:24px;height:24px;margin-right:10px;border-radius:50%;background:var(--soft);font-size:.8125rem}
+.stepbtn{font-size:1.0625rem} .stepadd{border-top:1px solid var(--line);padding:12px 0} .stepadd .pop{width:100%} .stepadd .pop select{width:100%;max-width:none} .chainsteps{margin:0;padding:0 0 14px}
+.parte{margin:28px 0 12px;font-size:1.375rem} .parte:first-child{margin-top:0}
+.field input[type=password]{max-width:220px}
 .field .fname2{overflow-wrap:anywhere;font-size:.875rem;color:var(--muted)}
 .pv{grid-column:1/-1;margin-top:12px;background:var(--fill);border-radius:14px;padding:12px;text-align:center;min-width:0}
 .pv img,.pv video{max-width:100%;max-height:440px;border-radius:8px;background:repeating-conic-gradient(color-mix(in srgb,var(--text) 6%,transparent) 0 25%,transparent 0 50%) 0 0/16px 16px}
@@ -209,7 +231,7 @@ button.navlink{border:0;background:none;cursor:pointer}
 </head>
 <body>
 <!-- pittogrammi delle schede e dei file (stile: tratto bianco su quadrato colorato) -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/></symbol><symbol id="i-sheet" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/></symbol><symbol id="i-slide" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/><path d="M7.5 12.5l3-3 2 2 4-4"/></symbol><symbol id="i-draw" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></symbol><symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 8"/></symbol><symbol id="i-audio" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol><symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></symbol><symbol id="i-sub" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 12.5h3.5M13 12.5h4M7 15.5h10"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></symbol><symbol id="i-data" viewBox="0 0 24 24"><path d="M8.5 4C6.5 4 6 5 6 7v2c0 1.6-.8 3-2 3 1.2 0 2 1.4 2 3v2c0 2 .5 3 2.5 3M15.5 4c2 0 2.5 1 2.5 3v2c0 1.6.8 3 2 3-1.2 0-2 1.4-2 3v2c0 2-.5 3-2.5 3"/></symbol><symbol id="i-font" viewBox="0 0 24 24"><path d="M3 19L8 6l5 13M5 14.5h6"/><circle cx="17.5" cy="16" r="2.8"/><path d="M20.3 12.5V19"/></symbol><symbol id="i-arch" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 3v1.5M12 6.5v1.5M12 10v1.5"/><rect x="10.5" y="13.5" width="3" height="4" rx="1"/></symbol><symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/></symbol><symbol id="i-graph" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="M8.4 6.4l7.2 1.2M6.8 8.4l2.4 7.2M16.6 10.1l-5.2 5.8"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h1M6 9v6M9 6v12M12 10v4"/><path d="M15 9h6M15 12h6M15 15h4"/></symbol><symbol id="i-any" viewBox="0 0 24 24"><path d="M5 9h13l-3.5-3.5M19 15H6l3.5 3.5"/></symbol><symbol id="i-merge" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="8" rx="1"/><rect x="14" y="3" width="7" height="8" rx="1"/><path d="M6.5 11v2.5L12 17l5.5-3.5V11M12 17v4"/></symbol><symbol id="i-split" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8 8.6L20 18M8 15.4L20 6"/></symbol><symbol id="i-extract" viewBox="0 0 24 24"><path d="M13 3H6v18h12V8z"/><path d="M13 3v5h5"/><path d="M9 14h6M12 11l3 3-3 3"/></symbol><symbol id="i-remove" viewBox="0 0 24 24"><path d="M13 3H6v18h12V8z"/><path d="M13 3v5h5"/><path d="M9 15h6"/></symbol><symbol id="i-rotate" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 11-2.2-5.3"/><path d="M19.5 4v4h-4"/></symbol><symbol id="i-compress" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol><symbol id="i-ocr" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3"/><path d="M8 10h8M8 14h5"/></symbol><symbol id="i-plico" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><path d="M16.5 13.5v6M13.5 16.5h6"/></symbol><symbol id="i-imgs" viewBox="0 0 24 24"><rect x="7" y="3" width="14" height="11" rx="1.5"/><path d="M3 7v12a2 2 0 002 2h12"/><circle cx="12" cy="7.5" r="1.4"/><path d="M21 12l-4-4-6 6"/></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/></symbol><symbol id="i-sheet" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/></symbol><symbol id="i-slide" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/><path d="M7.5 12.5l3-3 2 2 4-4"/></symbol><symbol id="i-draw" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></symbol><symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 8"/></symbol><symbol id="i-audio" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol><symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></symbol><symbol id="i-sub" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 12.5h3.5M13 12.5h4M7 15.5h10"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 4 4.5v13c3 0 6 .5 8 2 2-1.5 5-2 8-2v-13c-3 0-6 .5-8 2z"/><path d="M12 6.5v13"/></symbol><symbol id="i-data" viewBox="0 0 24 24"><path d="M8.5 4C6.5 4 6 5 6 7v2c0 1.6-.8 3-2 3 1.2 0 2 1.4 2 3v2c0 2 .5 3 2.5 3M15.5 4c2 0 2.5 1 2.5 3v2c0 1.6.8 3 2 3-1.2 0-2 1.4-2 3v2c0 2-.5 3-2.5 3"/></symbol><symbol id="i-font" viewBox="0 0 24 24"><path d="M3 19L8 6l5 13M5 14.5h6"/><circle cx="17.5" cy="16" r="2.8"/><path d="M20.3 12.5V19"/></symbol><symbol id="i-arch" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M12 3v1.5M12 6.5v1.5M12 10v1.5"/><rect x="10.5" y="13.5" width="3" height="4" rx="1"/></symbol><symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/></symbol><symbol id="i-graph" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="10" cy="18" r="2.5"/><path d="M8.4 6.4l7.2 1.2M6.8 8.4l2.4 7.2M16.6 10.1l-5.2 5.8"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h1M6 9v6M9 6v12M12 10v4"/><path d="M15 9h6M15 12h6M15 15h4"/></symbol><symbol id="i-any" viewBox="0 0 24 24"><path d="M5 9h13l-3.5-3.5M19 15H6l3.5 3.5"/></symbol><symbol id="i-merge" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="8" rx="1"/><rect x="14" y="3" width="7" height="8" rx="1"/><path d="M6.5 11v2.5L12 17l5.5-3.5V11M12 17v4"/></symbol><symbol id="i-split" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8 8.6L20 18M8 15.4L20 6"/></symbol><symbol id="i-extract" viewBox="0 0 24 24"><path d="M13 3H6v18h12V8z"/><path d="M13 3v5h5"/><path d="M9 14h6M12 11l3 3-3 3"/></symbol><symbol id="i-remove" viewBox="0 0 24 24"><path d="M13 3H6v18h12V8z"/><path d="M13 3v5h5"/><path d="M9 15h6"/></symbol><symbol id="i-rotate" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 11-2.2-5.3"/><path d="M19.5 4v4h-4"/></symbol><symbol id="i-compress" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol><symbol id="i-ocr" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3"/><path d="M8 10h8M8 14h5"/></symbol><symbol id="i-imgs" viewBox="0 0 24 24"><rect x="7" y="3" width="14" height="11" rx="1.5"/><path d="M3 7v12a2 2 0 002 2h12"/><circle cx="12" cy="7.5" r="1.4"/><path d="M21 12l-4-4-6 6"/></symbol></svg>
 <a class="skip" href="#main">Vai al contenuto</a>
 <header class="top"><div class="in">
   <button class="brand" id="home" type="button" title="Tutti gli strumenti"><svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="15" fill="var(--firma)"/><path d="M17 25h27l-7-7M47 39H20l7 7" stroke="var(--su-firma)" stroke-width="5.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Convertitore</span></button>
@@ -255,7 +277,7 @@ button.navlink{border:0;background:none;cursor:pointer}
     </section>
     <section>
       <div class="find"><h2>Strumenti</h2><label class="search"><span class="sr">Cerca uno strumento</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg><input type="search" id="q" placeholder="Cerca: word, heic, mp3…" autocomplete="off" enterkeyhint="search"></label></div>
-      <div class="tools" id="grid"></div>
+      <div id="grid"></div>
       <p class="empty" id="none" role="status"></p>
     </section>
     <details class="opt formats" id="formats"><summary>Tutti i formati supportati</summary><table id="ftable" translate="no"></table></details>
@@ -312,13 +334,14 @@ const TOOLS = [
   ["Archivio in TAR.ZST","Compressione moderna","zip 7z rar tar tar.gz iso","tar.zst"],
 ];
 // strumenti mostrati all'apertura (titolo, oppure nome dello strumento PDF) e categorie dei filtri
-const FEATURED = ["PDF in Word","Word in PDF","merge","compress","HEIC in JPG","Immagini in PDF","Video in MP4","Video in MP3","Audio in testo"];
+const FEATURED = ["PDF in Word","Word in PDF","merge","compress","HEIC in JPG","images","Video in MP4","Video in MP3","Audio in testo"];
 const GROUPS = {"Documento":"Documenti","Foglio di calcolo":"Documenti","Presentazione":"Documenti","Immagine":"Immagini","Disegno":"Immagini","Video":"Audio e video","Sottotitoli":"Audio e video","Audio":"Audio e video"};
 // blocchi degli strumenti, nell'ordine e con i colori dei tipi di file (colori-progetti)
-const BLOCKS = [["PDF","--file-pdf"],["Documenti","--file-documento"],["Immagini","--file-immagine"],["Audio e video","--file-audio-video"],["Ebook e altro","--file-foglio"]];
+const PDFB = [["Pagine","--file-pdf"],["Modifica","--file-pdf"],["Sicurezza","--file-pdf"],["Da e verso PDF","--file-pdf"]];
+const BLOCKS = [["Documenti","--file-documento"],["Immagini","--file-immagine"],["Audio e video","--file-audio-video"],["Ebook e altro","--file-foglio"]];
 const TOUCH = matchMedia("(hover:none) and (pointer:coarse)").matches;
 const $ = s => document.querySelector(s);
-let F = {inputs:{},categories:{}}, P = [], tool = null, ptool = null, items = [], nextId = 1;
+let F = {inputs:{},categories:{}}, P = [], CH = [], tool = null, ptool = null, items = [], nextId = 1;
 // pittogramma di ogni categoria (e di qualche formato) per schede, file e conversioni recenti
 const CAT_PIC = {"Documento":"doc","Foglio di calcolo":"sheet","Presentazione":"slide","Disegno":"draw","Immagine":"img","Audio":"audio","Video":"video","Sottotitoli":"sub","Ebook":"book","Dati":"data","Font":"font","Archivio":"arch"};
 const EXT_PIC = {eml:"mail",msg:"mail",gv:"graph"};
@@ -348,6 +371,7 @@ function toolSources(t){ return t[2].startsWith("@") ? Object.keys(F.inputs).fil
 async function load(){
   try{ F = await (await fetch("api/formats")).json(); }catch(e){ $("#grid").textContent="Il convertitore non risponde."; return; }
   try{ P = (await (await fetch("api/pdf")).json()).tools || []; }catch(e){ P = []; }
+  if(P.some(t=>t.name==="chain")) try{ CH = (await (await fetch("api/pdf/chains")).json()).chains || []; }catch(e){ CH = []; }
   if(F.retain_hours) $("#privacy").textContent = `I file restano su questo server e si cancellano dopo ${F.retain_hours} ore.`;
   renderGrid();
   const rows = {}; for(const [src,tg] of Object.entries(F.inputs)){ const k=tg.join(" "); (rows[k] ||= []).push(src); }
@@ -358,26 +382,21 @@ async function load(){
 function cards(){
   const out=[], card=(tag,attrs,title,desc,extra)=>el(tag,{class:"tool",title:UC_I18N.tr(desc),...attrs},el("b",{},title),extra||"",el("span",{class:"sr"},desc));
   const add=(id,g,title,desc,extra,node)=>out.push({id,g,node,title:(title+" "+UC_I18N.tr(title)).toLowerCase(),text:[title,desc,UC_I18N.tr(title),UC_I18N.tr(desc),extra].join(" ").toLowerCase()});
-  P.forEach(t=>add(t.name,"PDF",t.title,t.description,"",card("button",{type:"button",onclick:()=>{location.hash="pdf="+t.name;}},t.title,t.description)));
-  if(plicoUrl()) for(const [hash,ic,title,desc] of [["","plico","Altri strumenti PDF in Plico","Firma, oscura, proteggi, filigrana, PDF/A, confronta e altro"],["/#estraiimg","imgs","Immagini da un PDF","Le immagini originali in uno ZIP, in Plico"]])
-    add("plico"+ic,"PDF",title,desc,"",card("a",{class:"tool plico",href:plicoUrl()+hash,target:"_blank",rel:"noopener"},title,desc,el("span",{class:"va","aria-hidden":"true"},"↗")));
-  TOOLS.forEach((t,i)=>{ const src=toolSources(t); if(!src.some(s=>(F.inputs[s]||[]).includes(t[3]))) return;
-    add(t[0], src[0]==="pdf" ? "PDF" : GROUPS[cat(src[0])]||"Ebook e altro", t[0], t[1], src.join(" ")+" "+t[3], card("button",{type:"button",onclick:()=>openTool(i)},t[0],t[1])); });
+  P.forEach(t=>add(t.name,t.group==="Converti"||!t.group?"Da e verso PDF":t.group,t.title,t.description,"",card("button",{type:"button",onclick:()=>{location.hash="pdf="+t.name;}},t.title,t.description)));
+  TOOLS.forEach((t,i)=>{ const src=toolSources(t); if(P.some(x=>x.title===t[0])) return; if(!src.some(s=>(F.inputs[s]||[]).includes(t[3]))) return;
+    add(t[0], src[0]==="pdf" ? "Da e verso PDF" : GROUPS[cat(src[0])]||"Ebook e altro", t[0], t[1], src.join(" ")+" "+t[3], card("button",{type:"button",onclick:()=>openTool(i)},t[0],t[1])); });
   return out;
 }
 // i blocchi colorati, ciascuno con i suoi strumenti; prima quelli in evidenza. Con la ricerca restano i blocchi che hanno risultati
 function renderGrid(){
-  const q=$("#q").value.trim().toLowerCase(), all=cards(), rank=c=>{ const f=FEATURED.indexOf(c.id); return c.id.startsWith("plico") ? 100 : f<0?99:f; };
+  const q=$("#q").value.trim().toLowerCase(), all=cards(), rank=c=>{ const f=FEATURED.indexOf(c.id); return f<0?99:f; };
   const list=q ? all.filter(c=>c.text.includes(q)).sort((a,b)=>b.title.includes(q)-a.title.includes(q)) : all.slice().sort((a,b)=>rank(a)-rank(b));
-  $("#grid").replaceChildren(...BLOCKS.map(([g,c])=>{ const mine=list.filter(x=>x.g===g); return mine.length ?
-    el("section",{class:"gruppo",style:`background:var(${c})`},el("h3",{},g),el("ul",{},mine.map(x=>el("li",{},x.node)))) : ""; }).filter(Boolean));
+  const blocks=rows=>rows.map(([g,c])=>{ const mine=list.filter(x=>x.g===g); return mine.length ?
+    el("section",{class:"gruppo",style:`background:var(${c})`},el("h3",{},g),el("ul",{},mine.map(x=>el("li",{},x.node)))) : ""; }).filter(Boolean);
+  $("#grid").replaceChildren(...[["Strumenti PDF",PDFB],["Converti",BLOCKS]].flatMap(([t,rows])=>{ const b=blocks(rows); return b.length ? [el("h2",{class:"parte"},t),el("div",{class:"tools"+(b.length===4?" quattro":"")},b)] : []; }));
   $("#none").textContent=list.length?"":"Nessuno strumento trovato. Puoi caricare il file comunque: il formato si sceglie dopo.";
 }
 $("#q").oninput=renderGrid;
-// indirizzo di Plico per il browser: ":30128" = stesso host del convertitore, su un'altra porta
-function plicoUrl(){ const u=(F.plico_url||"").trim(); if(!u) return "";
-  if(/^:\d+/.test(u)) return `${location.protocol}//${location.hostname}${u}`;
-  return /^https?:\/\//.test(u) ? u : ""; }
 function route(){ const m=location.hash.match(/^#tool=(\w+|any)$/), pm=location.hash.match(/^#pdf=(\w+)$/);
   if(location.hash==="#shared"){ show(null); history.replaceState(null,"","#tool=any"); takeShared(); return; }
   if(pm && P.some(t=>t.name===pm[1])) showPdf(P.find(t=>t.name===pm[1]));
@@ -401,36 +420,222 @@ function show(i){
 // titolo e testi che dipendono da dove siamo e da cosa c'e' nella lista
 function texts(){
   const work=inWork(), list=work?items.filter(i=>i.state!=="used"):[], has=list.length>0, set=(s,t)=>{ if($(s).dataset.it!==t){ $(s).dataset.it=t; $(s).textContent=t; } };
-  set("#wtitle", !work ? "Converti qualsiasi file" : ptool ? ptool.title : tool ? tool[0] : "Converti i file");
-  set("#wlead", !work ? "Documenti, immagini, audio, video, ebook e altro, più gli strumenti per i PDF. Niente cloud: tutto avviene sul tuo server."
-    : ptool ? ptool.description+(ptool.max_files>1?". Usa le frecce per cambiare l'ordine.":"")
+  const onlyPdf=F.edition==="pdf";
+  set("#wtitle", !work ? (onlyPdf ? "Strumenti per i PDF" : "Converti qualsiasi file") : ptool ? ptool.title : tool ? tool[0] : "Converti i file");
+  set("#wlead", !work ? onlyPdf ? "Unire, firmare, comprimere, proteggere e altro. Niente cloud: tutto avviene sul tuo server." : "Documenti, immagini, audio, video, ebook e altro, più gli strumenti per i PDF. Niente cloud: tutto avviene sul tuo server."
+    : ptool ? ptool.description+(isMerge()?". Usa le frecce per cambiare l'ordine.":"")
     : tool ? `${tool[1]} → ${label(tool[3])}`
     : !has ? "Carica uno o più file, poi scegli il formato di arrivo per ciascuno."
     : list.some(i=>i.state==="ready") ? "Scegli il formato di arrivo di ogni file."
     : list.some(i=>BUSY.includes(i.state)) ? "I risultati compaiono qui appena sono pronti."
     : F.retain_hours ? `I risultati restano sul server per ${F.retain_hours} ore.` : "I risultati restano sul server per qualche ora.");
   set("#droptitle", has ? "Aggiungi altri file" : TOUCH ? "Scegli cosa convertire" : "Trascina qui i tuoi file");
-  set("#pastehint", ptool ? (TOUCH ? "Qui servono file PDF" : "Anche intere cartelle di PDF.") : TOUCH ? "Foto, documenti, audio o video." : "Anche cartelle. Puoi incollare (⌘V o Ctrl+V) file, testo o un indirizzo.");
+  set("#pastehint", ptool?.name==="chain" ? "PDF, documenti, immagini: ciò che non è un PDF viene prima convertito." : ptool ? (TOUCH || kinds(ptool).length>1 ? needText(ptool) : "Anche intere cartelle di PDF.") : TOUCH ? "Foto, documenti, audio o video." : "Anche cartelle. Puoi incollare (⌘V o Ctrl+V) file, testo o un indirizzo.");
   $("#drop").classList.toggle("small",has); $("#pick").classList.toggle("main",!has);
 }
 function showPdf(t){
   tool = null; ptool = t; setView(true);
-  $("#input").accept = ".pdf,application/pdf";
+  $("#input").accept = kinds(t).map(e=>"."+e).join(","); watchers=[]; whens=[];
   const box=$("#opts"); box.replaceChildren();
   const fields=t.options.map(o=>{
     const id="opt-"+o.name;
     if(o.type==="select") return field(o.label, pop(el("select",{id},o.choices.map(c=>el("option",{value:c[0],selected:c[0]===o.default},c[1])))));
-    if(o.type==="bool") return field(o.label, el("input",{type:"checkbox",id}));
+    if(o.type==="bool") return field(o.label, el("input",{type:"checkbox",id,checked:!!o.default}));
+    if(o.type==="number") return field(o.label, el("input",{type:"number",id,min:o.min,max:o.max,step:o.integer?1:"any",value:o.default}));
+    if(o.type==="file") return o.draw ? drawPad(o,id) : field(o.label+(o.required?" *":""), el("input",{type:"file",id,accept:o.accept||""}));
+    if(o.type==="areas"||o.type==="marks") return zonePicker(o,id);
+    if(o.type==="order") return orderPicker(o,id);
+    if(o.type==="fields") return formFields(o,id);
+    if(o.type==="chain") return "";
+    if(o.type==="steps") return chainPicker(id);
+    if(o.type==="color") return field(o.label, el("input",{type:"color",id,value:o.default}));
+    if(o.type==="password"){ const one=attrs=>el("input",{type:"password",autocomplete:o.confirm?"new-password":"off",...attrs}), a=field(o.label+(o.required?" *":""), one({id}));
+      return o.confirm ? el("div",{},a,field("Ripeti la password *", one({id:id+"-2"}))) : a; }
+    if(o.multiline){ const f=field(o.label, el("textarea",{id,rows:"3",maxlength:o.max_length,autocomplete:"off"})); f.classList.add("area-text"); return f; }
     return field(o.label+(o.required?" *":""), el("input",{type:"text",id,placeholder:o.placeholder||"",value:o.type==="lang"?o.default:"",autocomplete:"off"}));
   });
   if(fields.length) box.append(el("div",{class:"fields"},fields));
+  t.options.forEach((o,i)=>{ if(o.when) whens.push([o.when,fields[i]]); }); applyWhen(); watched=null;
   items = items.filter(it=>!["ready","used","unsupported","fetching"].includes(it.state)); renderFiles(); window.scrollTo(0,0);
 }
 const field=(text,...ctl)=>el("label",{class:"field"},el("span",{},text),...ctl);
 const pop=sel=>el("span",{class:"pop"},sel);
+// opzioni che servono solo con altre: "numbers" (acceso o scritto) oppure "mode=crop"
+let whens=[], watchers=[], watched=null;
+function applyWhen(){
+  const on=c=>{ const [k,v]=c.split("="), n=document.getElementById("opt-"+k); return !n ? false : v!==undefined ? n.value===v : n.type==="checkbox" ? n.checked : n.type==="file" ? n.files.length>0 : !!n.value.trim(); };
+  whens.forEach(([w,node])=>node.classList.toggle("hidden",!w.some(on)));
+}
+$("#opts").addEventListener("input",applyWhen); $("#opts").addEventListener("change",applyWhen);
+// la stessa password due volte: una battuta sbagliata renderebbe il file impossibile da aprire
+function optionsReady(){
+  if(ptool.name==="chain" && !chainSaved && !(chainSteps=chainEd.get())) return false;
+  for(const o of ptool.options) if(o.confirm){ const a=document.getElementById("opt-"+o.name), b=document.getElementById("opt-"+o.name+"-2");
+    b.setCustomValidity(a.value===b.value ? "" : UC_I18N.tr("Le due password sono diverse")); b.oninput=a.oninput=()=>b.setCustomValidity(""); if(!b.reportValidity()) return false; }
+  return true;
+}
+// ------------------------------------------------------------------ piu' operazioni in fila: una catena salvata o una nuova
+let chainEd=null, chainSaved="", chainSteps=null;
+function chainPicker(id){
+  chainSaved=""; chainEd=StepsEditor({tools:P,formats:F});
+  const text=el("p",{class:"sub chainsteps hidden"}), saved=el("select",{id,onchange:e=>{ chainSaved=e.target.value; const c=CH.find(x=>x.id===chainSaved);
+    chainEd.node.classList.toggle("hidden",!!c); text.classList.toggle("hidden",!c);
+    text.replaceChildren(...(c?.steps||[]).flatMap((s,i)=>[i?" → ":"", el("span",{},s.tool==="convert"?s.target.toUpperCase():chainEd.title(s))])); }},
+    el("option",{value:""},"Nuova: scegli le operazioni"), CH.map(c=>el("option",{value:c.id,translate:"no"},c.name)));
+  return el("div",{}, CH.length ? field("Catena",pop(saved)) : el("span",{id}), text, chainEd.node);
+}
+async function quick(op,f,extra={}){
+  const fd=new FormData(); fd.append("file",f,f.name); for(const [k,v] of Object.entries(extra)) fd.append(k,v);
+  try{ const r=await (await fetch("api/pdf/"+op,{method:"POST",body:fd})).json(); return r.detail ? {error:typeof r.detail==="string"?r.detail:"Anteprima non disponibile per questo file"} : r; }
+  catch(e){ return {error:"connessione interrotta"}; }
+}
+// ------------------------------------------------------------------ firma disegnata a mano, o da un'immagine
+const drawn={};
+function drawPad(o,id){
+  drawn[o.name]=null;
+  const c=el("canvas",{width:"900",height:"300",class:"pad","aria-label":"Disegna qui la firma"}), x=c.getContext("2d"), file=el("input",{type:"file",id,accept:o.accept||""});
+  let last=null, ink=false;
+  const at=e=>{ const r=c.getBoundingClientRect(); return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]; };
+  const clear=()=>{ x.clearRect(0,0,c.width,c.height); ink=false; drawn[o.name]=null; };
+  c.onpointerdown=e=>{ if(e.button) return; last=at(e); c.setPointerCapture(e.pointerId); file.value=""; };
+  c.onpointermove=e=>{ if(!last) return; const p=at(e); x.strokeStyle="#14213d"; x.lineWidth=6; x.lineCap="round"; x.beginPath(); x.moveTo(...last); x.lineTo(...p); x.stroke(); last=p; ink=true; };
+  c.onpointerup=c.onpointercancel=()=>{ if(!last) return; last=null; if(ink) drawn[o.name]=trimmed(c); };
+  file.onchange=clear;
+  return el("div",{},el("div",{class:"field"},el("span",{},"Disegna la firma"),el("button",{class:"btn",type:"button",onclick:clear},"Cancella")),c,field("Oppure un'immagine (PNG o JPG)",file));
+}
+// solo la parte disegnata, su sfondo trasparente
+function trimmed(c){
+  const {width:w,height:h}=c, d=c.getContext("2d").getImageData(0,0,w,h).data; let a=w,b=h,q=0,r=0;
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++) if(d[(y*w+x)*4+3]){ a=Math.min(a,x); b=Math.min(b,y); q=Math.max(q,x); r=Math.max(r,y); }
+  const t=document.createElement("canvas"); t.width=q-a+1; t.height=r-b+1; t.getContext("2d").drawImage(c,-a,-b);
+  const bin=atob(t.toDataURL("image/png").split(",")[1]); return new Blob([Uint8Array.from(bin,ch=>ch.charCodeAt(0))],{type:"image/png"});
+}
+// ------------------------------------------------------------------ campi di un modulo PDF
+function formFields(o,id){
+  const box=el("div",{id,class:"fields2"}), say=t=>box.replaceChildren(el("p",{class:"sub",role:"status"},t));
+  forms[o.name]={}; say("Aggiungi prima un PDF.");
+  watchers.push(async f=>{
+    say("Lettura dei campi…"); forms[o.name]={};
+    const r=await quick("fields",f); if(watched!==f) return;
+    if(r.error) return say(r.error);
+    const by={}; r.fields.filter(x=>x.name&&!["Button","Signature"].includes(x.type)).forEach(x=>(by[x.name] ||= []).push(x));
+    const names=Object.keys(by); if(!names.length) return say("Questo PDF non ha campi da compilare.");
+    box.replaceChildren(...names.map(n=>{
+      const x=by[n][0], set=v=>{ forms[o.name][n]=v; }, name=el("span",{translate:"no"},x.label||n);
+      const wrap=c=>el("label",{class:"field"},name,c), pick=(vals,cur)=>pop(el("select",{onchange:e=>set(e.target.value)},["",...vals].map(v=>el("option",{value:v,selected:v===cur},v||"—"))));
+      if(x.type==="RadioButton") return wrap(pick(by[n].map(y=>y.on).filter(Boolean),x.value));
+      if(x.type==="CheckBox") return wrap(el("input",{type:"checkbox",checked:!!x.value&&x.value!=="Off",onchange:e=>set(e.target.checked)}));
+      if(x.options.length) return wrap(pick(x.options,x.value));
+      return wrap(el("input",{type:"text",value:x.value||"",autocomplete:"off",oninput:e=>set(e.target.value)}));
+    }));
+  });
+  return box;
+}
+const forms={};
+// ------------------------------------------------------------------ ordine delle pagine sulle miniature
+// Il campo di testo e le miniature dicono la stessa cosa: si puo' scrivere "3, 1-2" oppure spostarle.
+function orderPicker(o,id){
+  const input=el("input",{type:"text",id,placeholder:o.placeholder||"",autocomplete:"off"}), grid=el("ul",{class:"mini"});
+  let pages=[], total=0;
+  const write=()=>{ input.value=pages.map(p=>p.n+(p.r?"r"+p.r:"")).join(", "); };
+  const say=t=>grid.replaceChildren(el("li",{class:"sub",role:"status"},t));
+  const move=(i,d,what)=>{ const j=i+d; if(j<0||j>=pages.length) return; pages.splice(j,0,pages.splice(i,1)[0]); draw(); write(); grid.children[j]?.querySelector(`[data-do="${what}"]:not(:disabled)`)?.focus(); };
+  function draw(){
+    grid.replaceChildren(...pages.map((p,i)=>{
+      const b=(icon,text,what,fn,off)=>iconBtn(icon,text,{"data-do":what,disabled:!!off,onclick:fn});
+      const li=el("li",{draggable:"true"},el("div",{class:"th"},p.img?el("img",{src:p.img,alt:"",draggable:"false",style:p.r?`transform:rotate(${p.r}deg)`:""}):""),el("span",{},`Pagina ${p.n}`),
+        el("div",{class:"bar"},b("left","Sposta prima","l",()=>move(i,-1,"l"),!i),b("turn","Gira","t",()=>{ p.r=(p.r+90)%360; draw(); write(); grid.children[i].querySelector('[data-do="t"]').focus(); }),b("x","Togli la pagina","x",()=>{ pages.splice(i,1); draw(); write(); }),b("right","Sposta dopo","r",()=>move(i,1,"r"),i===pages.length-1)));
+      li.ondragstart=e=>{ e.dataTransfer.setData("text/x-page",i); e.dataTransfer.effectAllowed="move"; };
+      li.ondragover=e=>{ if([...e.dataTransfer.types].includes("text/x-page")) e.preventDefault(); };
+      li.ondrop=e=>{ const from=e.dataTransfer.getData("text/x-page"); if(from==="") return; e.preventDefault(); e.stopPropagation(); pages.splice(i,0,pages.splice(+from,1)[0]); draw(); write(); };
+      return li; }));
+  }
+  watchers.push(async f=>{
+    say("Preparazione delle pagine…"); pages=[]; total=0;
+    for(let first=1; first===1||first<=total; first+=50){
+      const r=await quick("thumbs",f,{first,count:50,width:140}); if(watched!==f) return;
+      if(r.error){ if(first===1) say(r.error); return; }
+      if(first===1){ total=r.total; pages=Array.from({length:total},(_,i)=>({n:i+1,r:0})); if(!input.value) write(); }
+      r.pages.forEach(p=>pages.filter(x=>x.n===p.page).forEach(x=>{ x.img=p.img; })); draw();
+    }
+  });
+  // scritto a mano: le miniature lo seguono, se l'ordine e' valido
+  input.onchange=()=>{ const img={}; pages.forEach(p=>{ img[p.n]=p.img; }); const next=[];
+    for(const part of input.value.replace(/\s*-\s*/g,"-").split(/[,;\s]+/).filter(Boolean)){ const m=part.match(/^(\d+)(?:-(\d+))?(?:r(90|180|270))?$/i); if(!m) return;
+      const a=+m[1], z=+(m[2]||m[1]); if(!a||!z||a>total||z>total) return; for(let n=a;;n+=z>=a?1:-1){ next.push({n,r:+(m[3]||0),img:img[n]}); if(n===z) break; } }
+    if(next.length){ pages=next; draw(); } };
+  return el("div",{},field(o.label+" *",input),el("p",{class:"sub"},"Trascina le miniature, oppure usa i pulsanti."),grid);
+}
 function pdfOptions(fd){
-  for(const o of ptool.options){ const n=document.getElementById("opt-"+o.name); if(n) fd.append(o.name, o.type==="bool" ? (n.checked?"true":"") : n.value.trim()); }
+  for(const o of ptool.options){ const n=document.getElementById("opt-"+o.name); if(!n) continue;
+    if(o.type==="steps"){ if(chainSaved) fd.append("chain",chainSaved); else fd.append(o.name, JSON.stringify(chainSteps)); }
+    else if(o.type==="fields") fd.append(o.name, JSON.stringify(forms[o.name]||{}));
+    else if(o.draw && !n.files[0]){ if(drawn[o.name]) fd.append(o.name, drawn[o.name], "firma.png"); }
+    else if(o.type==="file"){ if(n.files[0]) fd.append(o.name, n.files[0], n.files[0].name); }
+    else if(o.type==="areas"||o.type==="marks") fd.append(o.name, zones[o.name]?.length ? JSON.stringify(zones[o.name]) : "");
+    else fd.append(o.name, o.type==="bool" ? (n.checked?"true":"") : o.type==="password" ? n.value : n.value.trim()); }
   return fd;
+}
+// ------------------------------------------------------------------ zone e annotazioni disegnate sulla pagina
+// Si vede il primo PDF della lista; le miniature arrivano a gruppi, senza creare lavori sul server.
+const zones={}, THUMBS=6;
+const MARKS=[["highlight","Evidenzia"],["text","Testo"],["note","Nota"],["rect","Riquadro"],["arrow","Freccia"],["ink","Disegno"]];
+function zonePicker(o,id){
+  zones[o.name]=[];
+  let file=null, cache={}, n=1, total=0, open=false, turn=0;
+  const count=el("span",{class:"fname2",role:"status"}), btn=el("button",{class:"btn",type:"button",id,"aria-expanded":"false"},"Scegli sulla pagina"), panel=el("div",{class:"zone hidden"});
+  const mine=()=>zones[o.name], marks=o.type==="marks", tell=()=>{ const k=mine().length; count.textContent=!k?"":marks?(k===1?"1 annotazione":`${k} annotazioni`):k===1?"1 zona":`${k} zone`; };
+  let kind="highlight"; const color=el("input",{type:"color",value:"#ffd400","aria-label":"Colore"}), words=el("input",{type:"text",class:"words",placeholder:"Scrivi il testo, poi premi sulla pagina",maxlength:"2000","aria-label":"Testo dell'annotazione"});
+  const msg=t=>panel.replaceChildren(el("p",{class:"sub",role:"status"},t));
+  async function show(){
+    const f=items.find(i=>i.state==="ready")?.file, me=++turn;
+    if(!f) return msg("Aggiungi prima un PDF.");
+    if(f!==file){ file=f; cache={}; n=1; total=0; zones[o.name]=[]; tell(); }
+    if(!cache[n]){
+      msg("Preparazione della pagina…");
+      const r=await quick("thumbs",f,{first:Math.floor((n-1)/THUMBS)*THUMBS+1,count:THUMBS,width:900});
+      if(me!==turn) return;
+      if(r.error) return msg(r.error);
+      total=r.total; r.pages.forEach(p=>cache[p.page]=p);
+    }
+    draw();
+  }
+  const go=d=>{ n=Math.min(total,Math.max(1,n+d)); show(); };
+  function draw(){
+    const pg=el("div",{class:"pg"},el("img",{src:cache[n].img,alt:"",draggable:"false"}));
+    const box=(b,attrs)=>el("button",{class:"bx",type:"button",title:"Togli la zona","aria-label":"Togli la zona",style:`left:${b[0]*100}%;top:${b[1]*100}%;width:${(b[2]-b[0])*100}%;height:${(b[3]-b[1])*100}%`,...attrs});
+    // linee a mano e frecce stanno in un disegno sopra la pagina; ogni segno ha un riquadro da premere per toglierlo
+    const NS="http://www.w3.org/2000/svg", svg=document.createElementNS(NS,"svg"); svg.setAttribute("viewBox","0 0 1 1"); svg.setAttribute("preserveAspectRatio","none"); pg.append(svg);
+    const line=(pts,c)=>{ const l=document.createElementNS(NS,"polyline"); l.setAttribute("points",pts.map(p=>p.join(",")).join(" ")); l.setAttribute("fill","none"); l.setAttribute("stroke",c); l.setAttribute("stroke-width","3"); l.setAttribute("vector-effect","non-scaling-stroke"); svg.append(l); return l; };
+    const around=z=>{ if(z.box) return z.box; const xs=z.points.map(p=>p[0]), ys=z.points.map(p=>p[1]), m=.012; return [Math.max(0,Math.min(...xs)-m),Math.max(0,Math.min(...ys)-m),Math.min(1,Math.max(...xs)+m),Math.min(1,Math.max(...ys)+m)]; };
+    mine().filter(z=>z.page===n).forEach(z=>{ if(z.points?.length>1) line(z.points,z.color);
+      const b=box(around(z),{onclick:()=>{ zones[o.name]=mine().filter(x=>x!==z); tell(); draw(); }}); if(z.type){ b.dataset.kind=z.type; b.style.setProperty("--c",z.color); b.title=b.ariaLabel=UC_I18N.tr("Togli l'annotazione"); if(z.text) b.append(el("span",{translate:"no"},z.text)); } pg.append(b); });
+    let from=null, live=null;
+    const at=e=>{ const r=pg.getBoundingClientRect(), c=v=>Math.min(1,Math.max(0,v)); return [c((e.clientX-r.left)/r.width),c((e.clientY-r.top)/r.height)]; };
+    const rect=(a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];
+    const lined=()=>marks && (kind==="ink"||kind==="arrow"), r4=v=>+v.toFixed(4); let path=[];
+    pg.onpointerdown=e=>{ if(e.button||e.target.closest(".bx")) return;
+      if(marks && (kind==="text"||kind==="note") && !words.value.trim()){ e.preventDefault(); words.focus(); return; }
+      from=at(e); path=[from]; pg.setPointerCapture(e.pointerId); };
+    pg.onpointermove=e=>{ if(!from) return; const p=at(e);
+      if(lined()){ path=kind==="ink"?[...path,p]:[from,p]; live?.remove(); live=line(path,color.value); return; }
+      if(marks && kind==="note") return;
+      const b=box(rect(from,p),{}); live?live.replaceWith(b):pg.append(b); live=b; };
+    pg.onpointercancel=()=>{ from=null; live?.remove(); live=null; };
+    pg.onpointerup=e=>{ if(!from) return; const b=rect(from,at(e)); from=null;
+      if(marks){ const m={page:n,type:kind,color:color.value,text:kind==="text"||kind==="note"?words.value.trim():""}, big=b[2]-b[0]>.005||b[3]-b[1]>.005;
+        if(kind==="note") m.points=[[r4(b[0]),r4(b[1])]];
+        else if(lined()){ if(!big) return draw(); m.points=path.filter((_,i)=>i%Math.ceil(path.length/2000)===0||i===path.length-1).map(p=>p.map(r4)); }
+        else { if(kind==="text" && !(b[2]-b[0]>.02 && b[3]-b[1]>.01)){ b[2]=Math.min(1,b[0]+.4); b[3]=Math.min(1,b[1]+.06); } if(!(b[2]-b[0]>.005 && b[3]-b[1]>.003)) return draw(); m.box=b.map(r4); }
+        mine().push(m); if(m.text) words.value=""; tell(); return draw(); }
+      if(b[2]-b[0]>.005 && b[3]-b[1]>.005){ if(mine().length>=o.max) zones[o.name]=mine().slice(mine().length-o.max+1); mine().push({page:n,box:b.map(v=>+v.toFixed(4))}); tell(); }
+      draw(); };
+    const bar=!marks ? "" : el("div",{class:"bar",role:"group","aria-label":"Che cosa aggiungere"},MARKS.map(([k,t])=>el("button",{class:"btn"+(k===kind?" main":""),type:"button","aria-pressed":k===kind?"true":"false",onclick:()=>{ kind=k; if(k==="highlight") color.value="#ffd400"; else if(color.value==="#ffd400") color.value="#c0392b"; draw(); }},t)),color,kind==="text"||kind==="note"?words:"");
+    panel.replaceChildren(bar,el("div",{class:"bar"},iconBtn("up","Pagina precedente",{disabled:n<=1,onclick:()=>go(-1)}),iconBtn("down","Pagina successiva",{disabled:n>=total,onclick:()=>go(1)}),
+      el("span",{},`Pagina ${n} di ${total}`),el("span",{class:"sp"}),el("span",{class:"fname2"},marks?"Trascina sulla pagina; premi un segno per toglierlo.":"Trascina per disegnare una zona, premila per toglierla.")),pg);
+  }
+  btn.onclick=()=>{ open=!open; btn.setAttribute("aria-expanded",open); btn.textContent=open?"Chiudi la pagina":"Scegli sulla pagina"; panel.classList.toggle("hidden",!open); if(open) show(); };
+  return el("div",{},el("div",{class:"field"},el("span",{},o.label),el("span",{class:"actions"},count,btn)),panel);
 }
 $("#home").onclick = $("#back").onclick = () => { location.hash=""; };
 $("#pick").onclick = () => $("#input").click();
@@ -481,7 +686,7 @@ function addFilesNow(list){
   enterWork();
   for(const f of list){
     const ext=extOf(f.name), targets=ptool ? [] : targetsOf(ext);
-    if(ptool){ items.push({id:nextId++, file:f, ext, targets, target:null, state: ext==="pdf" ? (F.max_upload_bytes&&f.size>F.max_upload_bytes ? "error" : "ready") : "unsupported", fatal:!!(F.max_upload_bytes&&f.size>F.max_upload_bytes), error:`file troppo grande (massimo ${fmtSize(F.max_upload_bytes)})`}); continue; }
+    if(ptool){ items.push({id:nextId++, file:f, ext, targets, target:null, state: kinds(ptool).includes(ext) ? (F.max_upload_bytes&&f.size>F.max_upload_bytes ? "error" : "ready") : "unsupported", fatal:!!(F.max_upload_bytes&&f.size>F.max_upload_bytes), error:`file troppo grande (massimo ${fmtSize(F.max_upload_bytes)})`}); continue; }
     if(F.max_upload_bytes && f.size>F.max_upload_bytes){ items.push({id:nextId++, file:f, ext, targets:[], target:null, state:"error", error:`file troppo grande (massimo ${fmtSize(F.max_upload_bytes)})`, fatal:true}); continue; }
     const target = defaultTarget(ext, targets);
     items.push({id:nextId++, file:f, dir:dirOf(f), ext, targets, target, state: targets.length?"ready":"unsupported"});
@@ -493,10 +698,12 @@ const SVG=(cls,html)=>{ const s=document.createElementNS("http://www.w3.org/2000
 const LINE='fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 const SYM={ ok:()=>SVG("sym",'<circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M6 10.4l2.7 2.7L14 7.6" fill="none" stroke="var(--surface)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
   err:()=>SVG("sym",'<path d="M10 3 18 17H2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 8v4M10 14.6v.01" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'),
-  x:()=>SVG("",`<path d="m5 5 10 10M15 5 5 15" ${LINE}/>`), up:()=>SVG("",`<path d="M10 16V4M5 9l5-5 5 5" ${LINE}/>`), down:()=>SVG("",`<path d="M10 4v12M5 11l5 5 5-5" ${LINE}/>`) };
+  x:()=>SVG("",`<path d="m5 5 10 10M15 5 5 15" ${LINE}/>`), up:()=>SVG("",`<path d="M10 16V4M5 9l5-5 5 5" ${LINE}/>`), down:()=>SVG("",`<path d="M10 4v12M5 11l5 5 5-5" ${LINE}/>`),
+  left:()=>SVG("",`<path d="M16 10H4M9 5l-5 5 5 5" ${LINE}/>`), right:()=>SVG("",`<path d="M4 10h12M11 5l5 5-5 5" ${LINE}/>`), turn:()=>SVG("",`<path d="M15.5 7A6.5 6.5 0 1 0 16.5 11M16 3v4.500h-4.500" ${LINE}/>`) };
 const iconBtn=(icon,text,attrs)=>el("button",{class:"ibtn",type:"button",title:text,"aria-label":text,...attrs},SYM[icon]());
 const fileTile=ext=>ext ? tile("ic badge",picOf(ext),color(ext),ext) : el("span",{class:"ic badge",style:`background:${color(ext)}`},"?");
-const isMerge=()=>!!ptool && ptool.max_files>1;
+const isMerge=()=>!!ptool && ptool.max_files>1 && ptool.name!=="chain";  // la catena lavora un file alla volta
+const kinds=t=>t.accept||["pdf"], needText=t=>t.name==="chain" ? "Questo file non si può trasformare in PDF" : !kinds(t).includes("pdf") ? "Qui servono immagini" : kinds(t).length>1 ? "Qui servono PDF o immagini" : "Qui servono file PDF";
 
 function progressOf(it){ return it.state==="uploading" ? (it.up||0) : it.state==="running" ? it.progress : null; }
 function stepText(it){
@@ -509,7 +716,7 @@ function stepText(it){
 // sul posto, cosi' non si perdono il cursore, i menu aperti e l'anteprima che sta suonando.
 function rowKey(it, k, n){
   if(BUSY.includes(it.state)) return "busy";
-  return JSON.stringify([it.state,it.target,it.error,it.out_name,it.size,it.note,it.preview,!!it.showPv,ptool?ptool.name:"",isMerge()&&it.state==="ready"?[k,n]:0]);
+  return JSON.stringify([it.state,it.target,it.error,it.out_name,it.size,it.note,it.preview,!!it.taken,!!it.showPv,ptool?ptool.name:"",isMerge()&&it.state==="ready"?[k,n]:0]);
 }
 function updateProgress(it){
   const r=it._row, p=progressOf(it), text=stepText(it), pct=p==null?"":` · ${Math.round(p*100)}%`;
@@ -526,12 +733,12 @@ function fileRow(it, k, n){
     acts=[el("button",{class:"btn plain",type:"button",onclick:()=>cancel(it)},"Annulla")]; }
   else if(done){ wide=true;
     meta=el("div",{class:"fmeta ok"},SYM.ok(),el("span",{},`Pronto · ${fmtSize(it.size)}${it.note?" · "+it.note:""}`));
-    if(it.preview && F.previews!==false) acts.push(el("button",{class:"btn plain",type:"button","aria-expanded":it.showPv?"true":"false",onclick:()=>{it.showPv=!it.showPv;renderFiles();}},it.showPv?"Chiudi anteprima":"Anteprima"));
-    // risultato PDF e Plico collegato: Plico lo prende dal convertitore (con la sua chiave) senza riscaricarlo
-    if(plicoUrl() && /\.pdf$/i.test(it.out_name||"")) acts.push(el("a",{class:"btn plain",href:`${plicoUrl()}/#from-converter=${it.job}`,target:"_blank",rel:"noopener"},"Apri in Plico"));
-    acts.push(el("a",{class:"btn dl",href:`api/jobs/${it.job}/download`,download:it.out_name},"Scarica"), remove()); }
+    if(it.taken) acts.push(el("span",{class:"fname2"},"Scaricato: sul server non c'è più"));
+    if(it.preview && !it.taken && F.previews!==false) acts.push(el("button",{class:"btn plain",type:"button","aria-expanded":it.showPv?"true":"false",onclick:()=>{it.showPv=!it.showPv;renderFiles();}},it.showPv?"Chiudi anteprima":"Anteprima"));
+    if(!it.taken) acts.push(el("a",{class:"btn dl",href:`api/jobs/${it.job}/download`,download:it.out_name,onclick:()=>{ if(it.once) setTimeout(()=>taken([it]),0); }},"Scarica"));
+    acts.push(remove()); }
   else if(bad){
-    const text=it.state==="error" ? it.error.slice(0,160) : ptool ? "Qui servono file PDF" : `Formato .${it.ext||"?"} non supportato`;
+    const text=it.state==="error" ? it.error.slice(0,160) : ptool ? needText(ptool) : `Formato .${it.ext||"?"} non supportato`;
     meta=el("div",{class:"fmeta err",title:it.error||null},SYM.err(),el("span",{class:"et"},text));
     if(it.state==="error" && (it.sources||!it.fatal)){ wide=true; acts.push(el("button",{class:"btn",type:"button",onclick:()=>{ backToReady(it); renderFiles(); }},"Riprova")); }
     acts.push(remove()); }
@@ -551,6 +758,8 @@ function fileRow(it, k, n){
     busy ? el("div",{class:"prog",role:"progressbar","aria-label":it.file.name,"aria-valuemin":"0","aria-valuemax":"100"},el("i")) : "",
     done&&it.showPv ? previewBox(it.job, it.preview, it) : "");
 }
+// risultati riservati (oscura, firma): il server li cancella dopo il download
+function taken(list){ list.filter(i=>i.once).forEach(i=>{ i.taken=true; i.showPv=false; }); renderFiles(); }
 function renderFiles(){
   const visible=items.filter(i=>i.state!=="used"), ready=visible.filter(i=>i.state==="ready"), box=$("#files");
   if(!visible.length){ box.replaceChildren(); syncAll(); return; }
@@ -586,41 +795,43 @@ function syncAll(){
   all.closest("label").classList.toggle("hidden", !!ptool || ready.length<2 || !common.length);
   $("#opts").classList.toggle("hidden", !ptool || !ready.length || !$("#opts").firstChild);
   texts(); syncDock(); refreshOptions();
+  const f=ptool&&items.find(i=>i.state==="ready")?.file; if(f && f!==watched){ watched=f; watchers.forEach(w=>w(f)); }
 }
 // barra in basso: a che punto siamo e la prossima azione
 function syncDock(){
-  const n=f=>items.filter(f).length, ready=n(i=>i.state==="ready"), busy=n(i=>BUSY.includes(i.state)), done=n(i=>i.state==="done"), bad=n(i=>i.state==="error"||i.state==="unsupported");
-  const on=inWork() && ready+busy+done>0, short=isMerge() && ready<2;
+  const n=f=>items.filter(f).length, ready=n(i=>i.state==="ready"), busy=n(i=>BUSY.includes(i.state)), done=n(i=>i.state==="done"), left=n(i=>i.state==="done"&&!i.taken), bad=n(i=>i.state==="error"||i.state==="unsupported");
+  const on=inWork() && ready+busy+done>0, short=isMerge() && ready<ptool.min_files;
   $("#footer").classList.toggle("hidden",!on); $("#main").classList.toggle("hasbar",on);
-  const text=ready ? (short ? "Servono almeno 2 PDF" : ready+" file") : busy ? `${done} di ${busy+done} pronti`
+  const text=ready ? (short ? "Servono almeno 2 file" : ready+" file") : busy ? `${done} di ${busy+done} pronti`
     : bad ? `${done} ${done===1?"pronto":"pronti"}, ${bad} ${bad===1?"errore":"errori"}` : done===1 ? "File pronto" : `${done} file pronti`;
   const st=$("#status"); if(st.dataset.it!==text){ st.dataset.it=text; st.textContent=text; }
   const go=$("#go"), dl=$("#dlall"), act=ptool ? ptool.action : "Converti";
   go.classList.toggle("hidden",!ready); go.disabled=short; if(go.dataset.it!==act){ go.dataset.it=act; go.textContent=act; }
-  dl.classList.toggle("hidden", ready||busy ? done<2 : !done); dl.classList.toggle("main",!ready&&!busy);
-  const dt=done>1?"Scarica tutti":"Scarica"; if(dl.dataset.it!==dt){ dl.dataset.it=dt; dl.textContent=dt; }
+  dl.classList.toggle("hidden", ready||busy ? left<2 : !left); dl.classList.toggle("main",!ready&&!busy);
+  const dt=left>1?"Scarica tutti":"Scarica"; if(dl.dataset.it!==dt){ dl.dataset.it=dt; dl.textContent=dt; }
   $("#more").classList.toggle("hidden",!!(ready||busy));
 }
 $("#more").onclick=()=>{ items=items.filter(i=>BUSY.includes(i.state)); renderFiles(); window.scrollTo(0,0); };
 $("#all").onchange = e => { if(!e.target.value) return; items.forEach(i=>{ if(i.state==="ready") i.target=e.target.value; }); renderFiles(); };
 $("#go").onclick = async () => {
   const ready=items.filter(i=>i.state==="ready");
+  if(ptool && !optionsReady()) return;
   if(!ptool){ await Promise.all(ready.map(async i=>{ i._optNames=await optionsFor(i.ext,i.target); })); return ready.forEach(start); }
-  if(ptool.max_files>1){
+  if(isMerge()){
     const fd=pdfOptions(new FormData()); ready.forEach(i=>{ fd.append("files",i.file,i.file.name); i.state="used"; });
-    const res={id:nextId++, file:{name:ready[0].file.name.replace(/\.pdf$/i,"")+(UC_I18N.lang==="en"?"-merged.pdf":"-unito.pdf"), size:ready.reduce((a,i)=>a+i.file.size,0)}, ext:"pdf", targets:[], sources:ready, state:"uploading"};
+    const res={id:nextId++, file:{name:ready[0].file.name.replace(/\.pdf$/i,"")+(ptool.name==="compare" ? (UC_I18N.lang==="en"?"-comparison.pdf":"-confronto.pdf") : UC_I18N.lang==="en"?"-merged.pdf":"-unito.pdf"), size:ready.reduce((a,i)=>a+i.file.size,0)}, ext:"pdf", targets:[], sources:ready, state:"uploading"};
     items.push(res); send(res, "api/pdf/"+ptool.name, fd); return;
   }
   ready.forEach(it=>{ const fd=pdfOptions(new FormData()); fd.append("files",it.file,it.file.name); send(it, "api/pdf/"+ptool.name, fd); });
 };
 // tutti i risultati in un unico ZIP: un form, cosi' il browser scarica il file senza tenerlo in memoria
 $("#dlall").onclick = () => {
-  if(items.filter(i=>i.state==="done").length===1) return $("#files .dl").click();
-  const done = items.filter(i=>i.state==="done"), ids = done.map(i=>i.job).join(",");
+  if(items.filter(i=>i.state==="done"&&!i.taken).length===1) return $("#files .dl").click();
+  const done = items.filter(i=>i.state==="done"&&!i.taken), ids = done.map(i=>i.job).join(",");
   const paths = Object.fromEntries(done.filter(i=>i.dir).map(i=>[i.job, i.dir]));
   const f = el("form",{method:"post",action:"api/jobs/zip",class:"hidden"},
     el("input",{type:"hidden",name:"ids",value:ids}), el("input",{type:"hidden",name:"paths",value:JSON.stringify(paths)}), el("input",{type:"hidden",name:"lang",value:document.documentElement.lang==="en"?"en":"it"}));
-  document.body.append(f); f.submit(); f.remove();
+  document.body.append(f); f.submit(); f.remove(); taken(done);
 };
 
 function start(it){
@@ -649,8 +860,8 @@ async function poll(it){
     try{ const r=await (await fetch(`api/jobs/${job}`)).json();
       if(it.job!==job) return;
       if(r.detail){ it.state="error"; it.error=r.detail; }
-      else { Object.assign(it,{state:r.state,progress:r.progress,step:r.step,error:r.error,out_name:r.out_name,size:r.size,position:r.position,note:r.note,preview:r.preview});
-        if(r.state==="done") addHistory(it); }
+      else { Object.assign(it,{state:r.state,progress:r.progress,step:r.step,error:r.error,out_name:r.out_name,size:r.size,position:r.position,note:r.note,preview:r.preview,once:!!r.once});
+        if(r.state==="done" && !it.once) addHistory(it); }
     }catch(e){ /* rete instabile: riprova */ }
     renderFiles();
   }

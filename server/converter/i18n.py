@@ -12,6 +12,31 @@ import re
 TERMS = {
     "Unisci PDF": "Merge PDF", "Dividi PDF": "Split PDF", "Estrai pagine": "Extract pages",
     "Togli pagine": "Remove pages", "Ruota PDF": "Rotate PDF", "Comprimi PDF": "Compress PDF", "OCR PDF": "OCR PDF",
+    "Oscura PDF": "Redact PDF", "Firma PDF": "Sign PDF", "Confronta PDF": "Compare PDFs",
+    "Riordina pagine": "Reorder pages",
+    "Proteggi PDF": "Protect PDF",
+    "Sblocca PDF": "Unlock PDF",
+    "Metadati PDF": "PDF metadata",
+    "Numeri e filigrana": "Numbers and watermark",
+    "Annota PDF": "Annotate PDF",
+    "Compila moduli": "Fill in forms",
+    "Formato e margini": "Size and margins",
+    "Più pagine per foglio": "Several pages per sheet",
+    "Immagini in PDF": "Images to PDF",
+    "Scanner": "Scanner",
+    "Estrai le immagini": "Extract images",
+    "PDF in Xournal++": "PDF to Xournal++",
+    "PDF/A": "PDF/A",
+    "Ripara PDF": "Repair PDF",
+    "Più operazioni in fila": "Several steps in a row",
+    "Comprimi e numera": "Compress and number", "Archivio (OCR + PDF/A)": "Archive (OCR + PDF/A)",
+    "Pulisci prima di condividere": "Clean before sharing",
+    "Password per aprirlo": "Password to open it",
+    "Password": "Password",
+    "Annotazioni": "Annotations",
+    "Campi del modulo": "Form fields",
+    "Parole o frasi, una per riga": "Words or phrases, one per line", "Espressione regolare": "Regular expression",
+    "Immagine della firma (PNG o JPG)": "Signature image (PNG or JPG)", "Precisione (DPI)": "Precision (DPI)",
     "Pagine": "Pages", "Intervalli (vuoto = una pagina per file)": "Ranges (empty = one page per file)",
     "Pagine (vuoto = tutte)": "Pages (empty = all)", "Rotazione": "Rotation", "Compressione": "Compression",
     "Lingue": "Languages",
@@ -45,9 +70,35 @@ _EN: list[tuple[str, str]] = [
     (r"File vuoto", "Empty file"),
     (r"File troppo grande", "File too large"),
     (r"Lavoro non trovato \(scaduto o server riavviato\)", "Job not found (expired or server restarted)"),
-    (r"(.+): carica un PDF alla volta", r"\1: upload one PDF at a time"),
-    (r"(.+): servono da (\d+) a (\d+) PDF", r"\1: \2 to \3 PDFs are needed"),
+    (r"(.+): carica un file alla volta", r"\1: upload one file at a time"),
+    (r"(.+): servono da (\d+) a (\d+) file", r"\1: \2 to \3 files are needed"),
     (r"(.+) accetta solo PDF: (.*)", r"\1 accepts only PDFs: \2"),
+    (r"(.+) accetta solo immagini: (.*)", r"\1 accepts only images: \2"),
+    (r"(.+) accetta PDF e immagini: (.*)", r"\1 accepts PDFs and images: \2"),
+    (r"ordine delle pagine non valido: '(.*)' \(esempio: 3, 1-2, 4r90\)", r"invalid page order: '\1' (example: 3, 1-2, 4r90)"),
+    (r"troppe pagine: al massimo (\d+)", r"too many pages: at most \1"),
+    (r"annotazioni non valide: vedi la documentazione dell'API", "invalid annotations: see the API documentation"),
+    (r"troppe annotazioni: (\d+) \(al massimo (\d+)\)", r"too many annotations: \1 (at most \2)"),
+    (r'valori dei campi non validi: serve \{"nome": "valore"\}', 'invalid field values: {"name": "value"} is needed'),
+    (r"scrivi almeno un dato da cambiare o scegli di toglierli", "enter at least one value to change, or choose to remove them"),
+    (r"scegli che cosa aggiungere: numeri di pagina, filigrana, intestazione o piè di pagina",
+     "choose what to add: page numbers, watermark, header or footer"),
+    (r"immagine non leggibile: (.*)", r"unreadable image: \1"),
+    (r"immagine della filigrana non leggibile", "unreadable watermark image"),
+    (r"password sbagliata", "wrong password"),
+    (r"immagine troppo grande", "image too large"),
+    (r"i margini sono troppo grandi per la pagina (\d+)", r"the margins are too large for page \1"),
+    (r"nel PDF non ci sono campi con questi nomi", "the PDF has no fields with these names"),
+    (r"nel PDF non ci sono immagini da estrarre", "the PDF has no images to extract"),
+    (r"non sono riuscito a riparare il PDF: e' troppo danneggiato", "the PDF could not be repaired: it is too damaged"),
+    (r"il PDF ha solo (\d+) pagine: non c'e' niente da dividere", r"the PDF has only \1 pages: there is nothing to split"),
+    (r"convertito in scala di grigi", "converted to greyscale"),
+    (r"1 campo compilato", "1 field filled in"), (r"(\d+) campi compilati", r"\1 fields filled in"),
+    (r"1 foglio", "1 sheet"), (r"(\d+) fogli", r"\1 sheets"),
+    (r"(\d+) di (\d+) raddrizzate", r"\1 of \2 straightened"),
+    (r"1 immagine", "1 image"), (r"(\d+) immagini", r"\1 images"),
+    (r"1 pagina molto grande: risoluzione ridotta", "1 very large page: lower resolution"),
+    (r"(\d+) pagine molto grandi: risoluzione ridotta", r"\1 very large pages: lower resolution"),
     # opzioni degli strumenti PDF
     (r"intervallo di pagine non valido: '(.*)' \(esempio: 1-3, 5, 8-\)", r"invalid page range: '\1' (example: 1-3, 5, 8-)"),
     (r"intervallo di pagine non valido: '(.*)'", r"invalid page range: '\1'"),
@@ -57,6 +108,16 @@ _EN: list[tuple[str, str]] = [
     (r"valore non valido per '(.*)': (.*)", r"invalid value for '\1': \2"),
     (r"lingue non valide: usa i codici di Tesseract, per esempio ita\+eng",
      "invalid languages: use Tesseract codes, for example ita+eng"),
+    (r"scrivi che cosa oscurare o disegna le zone", "write what to redact or draw the areas"),
+    (r"espressione regolare non valida", "invalid regular expression"),
+    (r"zone non valide: serve (.*) con valori tra 0 e 1", r"invalid areas: \1 is needed, with values between 0 and 1"),
+    (r"troppe zone: (\d+) \(al massimo (\d+)\)", r"too many areas: \1 (at most \2)"),
+    (r"testo troppo lungo per '(.*)'", r"text too long for '\1'"),
+    (r"manca '(.*)'", r"'\1' is missing"),
+    (r"File vuoto o troppo grande: (\S+) \(al massimo (\d+) MB\)", r"Empty or too large file: \1 (\2 MB at most)"),
+    (r"immagine della firma non leggibile", "the signature image cannot be read"),
+    (r"il PDF e' protetto da password: togli prima la password", "the PDF is password-protected: remove the password first"),
+    (r"Funzione non disponibile su questo server", "Function not available on this server"),
     # conversioni
     (r"tempo scaduto dopo (\d+) minuti \((.*)\)", r"timed out after \1 minutes (\2)"),
     (r"(.+) ha superato la dimensione massima di un file \((.*) GB\)", r"\1 exceeded the maximum file size (\2 GB)"),
@@ -104,6 +165,13 @@ _EN: list[tuple[str, str]] = [
     (r"Download non riuscito: (.*)", r"Download failed: \1"),
     (r"Troppi redirect", "Too many redirects"),
     # note sul risultato
+    (r"ATTENZIONE: niente da oscurare trovato, il PDF contiene ancora tutto \(se è una scansione, prima usa OCR PDF "
+     r"o disegna le zone\)",
+     "WARNING: nothing to redact was found, the PDF still contains everything (if it is a scan, run OCR PDF first or "
+     "draw the areas)"),
+    (r"1 punto oscurato", "1 place redacted"), (r"(\d+) punti oscurati", r"\1 places redacted"),
+    (r"firma a pagina (\d+)", r"signature on page \1"), (r"i due PDF sono uguali", "the two PDFs are the same"),
+    (r"1 pagina diversa", "1 different page"), (r"(\d+) pagine diverse", r"\1 different pages"),
     (r"il PDF era gia' compresso: hai ricevuto l'originale", "the PDF was already compressed: you got the original"),
     (r"dimensione ridotta del (\d+)%", r"size reduced by \1%"),
     (r"nessuna tabella trovata nel PDF \(se è una scansione, prima usa OCR PDF\)",
@@ -155,6 +223,26 @@ _EN: list[tuple[str, str]] = [
      "original choose Layout “Identical”"),
     # passaggi
     (r"(.+) \(nuovo tentativo\)", r"\1 (retry)"),
+    # catene, cartella magica, vecchi indirizzi di Plico
+    (r"(\d+/\d+) · (.+)", r"\1 · \2"),
+    (r'catena non valida: serve \[\{"tool": "compress", "options": \{\}\}, \.\.\.\]', 'invalid chain: [{"tool": "compress", "options": {}}, ...] is needed'),
+    (r"troppi passaggi: al massimo (\d+)", r"too many steps: at most \1"),
+    (r"la conversione puo' essere solo l'ultimo passaggio", "a conversion can only be the last step"),
+    (r"operazione non disponibile nelle catene: (.*)", r"this step is not available in chains: \1"),
+    (r"Dai un nome alla catena", "Give the chain a name"),
+    (r"Esiste gia' una catena con questo nome", "There is already a chain with this name"),
+    (r"Catena inesistente", "Chain does not exist"),
+    (r"operazione sconosciuta: (.*)", r"unknown operation: \1"),
+    (r"opzioni non valide per '(.*)'", r"invalid options for '\1'"),
+    (r"numero non valido: (.*)", r"invalid number: \1"),
+    (r"elenco delle zone non valido", "invalid list of areas"),
+    (r"elenco delle annotazioni non valido", "invalid list of annotations"),
+    (r"elenco delle pagine non valido", "invalid list of pages"),
+    (r"elenco dei valori non valido", "invalid list of values"),
+    (r"elenco dei passaggi non valido", "invalid list of steps"),
+    (r"riquadro della firma non valido", "invalid signature box"),
+    (r"la rotazione deve essere di 90, 180 o 270 gradi", "the rotation must be 90, 180 or 270 degrees"),
+    (r"Formato immagine sconosciuto", "Unknown image format"),
     # area admin
     (r"Area admin disattivata: imposta CONVERTER_ADMIN_PASSWORD", "Admin area disabled: set CONVERTER_ADMIN_PASSWORD"),
     (r"Accedi con la password admin", "Log in with the admin password"),
@@ -173,13 +261,19 @@ _TABLE = [(re.compile(f"^{it}$", re.S), en) for it, en in _EN]
 
 # suffissi dei file prodotti dagli strumenti PDF (pdftools.py)
 SUFFIXES = {"-unito": "-merged", "-diviso": "-split", "-estratto": "-extracted", "-senza-pagine": "-without-pages",
-            "-ruotato": "-rotated", "-compresso": "-compressed"}
+            "-ruotato": "-rotated", "-compresso": "-compressed", "-oscurato": "-redacted", "-firmato": "-signed",
+            "-confronto": "-comparison", "-riordinato": "-reordered", "-protetto": "-protected", "-sbloccato": "-unlocked",
+            "-metadati": "-metadata", "-numerato": "-numbered", "-filigrana": "-watermark", "-annotato": "-annotated",
+            "-compilato": "-filled", "-pagine": "-pages", "-fogli": "-sheets", "-immagini": "-images",
+            "-scansione": "-scan", "-riparato": "-repaired", "-elaborato": "-processed"}
 
 
 def filename(name: str, lang: str) -> str:
     """'relazione-compresso.pdf' -> 'relazione-compressed.pdf' in inglese."""
     if lang == "it":
         return name
+    if name == "risultati.zip":
+        return "results.zip"
     stem, dot, ext = name.rpartition(".")
     for it, en in SUFFIXES.items():
         if dot and stem.endswith(it):

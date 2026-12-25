@@ -41,6 +41,7 @@ class ConverterClient {
 	private function opts(array $extra = []): array {
 		// Di solito il server sta su un indirizzo privato: il client HTTP di Nextcloud li blocca se non lo si autorizza.
 		$opts = $extra + ['nextcloud' => ['allow_local_address' => true], 'timeout' => 30, 'http_errors' => false];
+		$opts['headers'] = ['Accept-Language' => $this->l->getLanguageCode()] + ($opts['headers'] ?? []);  // errori e nomi nella lingua dell'utente
 		// Chiave API creata nella pagina /admin del convertitore (permessi formats, convert e jobs), impostata con:
 		// occ config:app:set universal_converter converter_api_key --value=uconv_...
 		$key = trim($this->appConfig->getValueString('universal_converter', 'converter_api_key', ''));
@@ -79,26 +80,78 @@ class ConverterClient {
 		return ['inputs' => [], 'categories' => []];
 	}
 
-	/** Invia il file e restituisce l'id del lavoro. */
-	public function submit(File $file, string $target): string {
-		$fh = $file->fopen('r');
-		if ($fh === false) {
-			throw new ConvertException($this->l->t('Cannot read the file'));
+	/**
+	 * Strumenti PDF del server e catene salvate, per il menu "Strumenti PDF" (in cache per 5 minuti).
+	 * @return array{tools: list<string>, chains: list<array{id: string, name: string}>}
+	 */
+	public function pdf(): array {
+		$key = 'pdf-' . $this->l->getLanguageCode();  // le catene di serie hanno un nome per lingua
+		$cached = $this->cache->get($key);
+		if (is_array($cached)) {
+			return $cached;
+		}
+		$out = ['tools' => [], 'chains' => []];
+		if ($this->baseUrl() === '') {
+			return $out;
 		}
 		try {
-			$r = $this->clientService->newClient()->post($this->url('/api/jobs'), $this->opts([
-				'timeout' => 3600,
-				'multipart' => [
-					['name' => 'target', 'contents' => $target],
-					['name' => 'meta', 'contents' => 'nextcloud'],
-					['name' => 'file', 'contents' => $fh, 'filename' => $file->getName()],
-				],
-			]));
+			$client = $this->clientService->newClient();
+			$r = $client->get($this->url('/api/pdf'), $this->opts(['timeout' => 5]));
+			$d = json_decode((string)$r->getBody(), true);
+			if ($r->getStatusCode() === 200 && is_array($d)) {
+				$out['tools'] = array_values(array_map(fn ($t) => (string)$t['name'], $d['tools'] ?? []));
+			}
+			if (in_array('chain', $out['tools'], true)) {
+				$d = json_decode((string)$client->get($this->url('/api/pdf/chains'), $this->opts(['timeout' => 5]))->getBody(), true);
+				$out['chains'] = array_values(array_map(fn ($c) => ['id' => (string)$c['id'], 'name' => (string)$c['name']], $d['chains'] ?? []));
+			}
+		} catch (\Throwable $e) {
+			$this->logger->warning('Strumenti PDF del convertitore non disponibili: ' . $e->getMessage(), ['app' => 'universal_converter']);
+		}
+		$this->cache->set($key, $out, $out['tools'] ? 300 : 60);
+		return $out;
+	}
+
+	/** Invia il file e restituisce l'id del lavoro. */
+	public function submit(File $file, string $target): string {
+		return $this->send('/api/jobs', 'file', [$file], ['target' => $target]);
+	}
+
+	/**
+	 * Invia uno o piu' PDF a uno strumento e restituisce l'id del lavoro.
+	 * @param list<File> $files
+	 * @param array<string, string> $options
+	 */
+	public function submitTool(array $files, string $tool, #[\SensitiveParameter] array $options): string {
+		return $this->send('/api/pdf/' . rawurlencode($tool), 'files', $files, $options);
+	}
+
+	/** @param list<File> $files */
+	private function send(string $path, string $field, array $files, #[\SensitiveParameter] array $fields): string {
+		$multipart = [];
+		foreach ($fields + ['meta' => 'nextcloud'] as $name => $value) {
+			$multipart[] = ['name' => $name, 'contents' => $value];
+		}
+		$open = [];
+		try {
+			foreach ($files as $file) {
+				$fh = $file->fopen('r');
+				if ($fh === false) {
+					throw new ConvertException($this->l->t('Cannot read the file'));
+				}
+				$open[] = $fh;
+				$multipart[] = ['name' => $field, 'contents' => $fh, 'filename' => $file->getName()];
+			}
+			$r = $this->clientService->newClient()->post($this->url($path), $this->opts(['timeout' => 3600, 'multipart' => $multipart]));
+		} catch (ConvertException $e) {
+			throw $e;
 		} catch (\Throwable $e) {
 			throw new ConvertException($this->l->t('Converter not reachable: %s', [$e->getMessage()]));
 		} finally {
-			if (is_resource($fh)) {
-				fclose($fh);
+			foreach ($open as $fh) {
+				if (is_resource($fh)) {
+					fclose($fh);
+				}
 			}
 		}
 		$body = (string)$r->getBody();

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -10,6 +11,17 @@ from typing import Mapping
 
 def truthy(v: str | None) -> bool:
     return (v or "").strip().lower() in ("1", "true", "yes", "si", "on")
+
+
+def _secret(env: Mapping[str, str], name: str) -> str:
+    """Segreto da una variabile o, meglio, da un file (<nome>_FILE)."""
+    if env.get(name) or not env.get(f"{name}_FILE"):
+        return env.get(name, "")
+    try:
+        return Path(env[f"{name}_FILE"]).read_text("utf-8").strip()
+    except OSError as e:
+        logging.getLogger("uvicorn.error").error("%s_FILE non leggibile: %s", name, e)
+        return ""
 
 
 def _pairs(text: str) -> set[tuple[str, str]]:
@@ -36,7 +48,8 @@ class Settings:
     admin_password: str = ""        # password della pagina /admin (oppure file admin-password in data_dir)
     require_key: bool = False       # valore iniziale di "chiave obbligatoria per le API"
     admin_login: bool = True        # valore iniziale di "password per l'area admin"
-    plico_url: str = ""             # indirizzo di Plico per il browser (es. http://nas:30128 o ":30128" = stesso host)
+    edition: str = "full"           # "pdf" = immagine con i soli strumenti PDF (la imposta il Dockerfile)
+    plico_api: bool = True          # vecchi indirizzi dell'API di Plico (plico.py), fino alla 4.0
     webhook_secret: str = ""        # firma HMAC dei webhook (X-Converter-Signature)
     webhook_hosts: frozenset[str] = field(default_factory=frozenset)  # host ammessi per callback_url (vuoto = tutti)
     metrics: bool = True            # GET /metrics per Prometheus
@@ -50,6 +63,16 @@ class Settings:
     auto_ocr: bool = True           # OCR automatico delle scansioni prima di PDF -> Word, Excel, testo
     ocr_lang: str = "ita+eng"       # lingue di Tesseract per l'OCR automatico
     keep_jobs: bool = True          # i lavori (in coda e finiti) sopravvivono al riavvio del servizio
+    nextcloud_url: str = ""         # cartella magica (magic.py): attiva solo con indirizzo, utente e password
+    nextcloud_user: str = ""
+    nextcloud_password: str = field(default="", repr=False)
+    magic_dir: str = "Convertitore"
+    magic_poll: int = 60            # secondi tra un controllo e l'altro
+    magic_lang: str = "it"          # lingua delle sottocartelle (Fatti/Done...) e dei messaggi
+
+    @property
+    def magic(self) -> bool:
+        return bool(self.nextcloud_url and self.nextcloud_user and self.nextcloud_password)
 
     @property
     def jobs_dir(self) -> Path:
@@ -82,7 +105,8 @@ class Settings:
             admin_password=env.get("CONVERTER_ADMIN_PASSWORD", ""),
             require_key=truthy(env.get("API_REQUIRE_KEY")),
             admin_login=truthy(env.get("CONVERTER_ADMIN_LOGIN", "true")),
-            plico_url=env.get("PLICO_URL", "").strip(),
+            edition="pdf" if env.get("EDITION", "").strip().lower() == "pdf" else "full",
+            plico_api=truthy(env.get("PLICO_API", "true")),
             webhook_secret=env.get("WEBHOOK_SECRET", ""),
             webhook_hosts=frozenset(h.strip().lower() for h in env.get("WEBHOOK_HOSTS", "").split(",") if h.strip()),
             metrics=truthy(env.get("METRICS", "true")),
@@ -96,4 +120,10 @@ class Settings:
             auto_ocr=truthy(env.get("AUTO_OCR", "true")),
             ocr_lang=env.get("OCR_LANG", "ita+eng").strip() or "ita+eng",
             keep_jobs=truthy(env.get("KEEP_JOBS", "true")),
+            nextcloud_url=env.get("NEXTCLOUD_URL", "").strip().rstrip("/"),
+            nextcloud_user=env.get("NEXTCLOUD_USER", "").strip(),
+            nextcloud_password=_secret(env, "NEXTCLOUD_PASSWORD"),
+            magic_dir=env.get("NEXTCLOUD_MAGIC_DIR", "").strip().strip("/") or "Convertitore",
+            magic_poll=max(15, int(env.get("NEXTCLOUD_POLL_SECONDS") or "60")),
+            magic_lang="en" if env.get("NEXTCLOUD_MAGIC_LANG", "it").strip().lower() == "en" else "it",
         )

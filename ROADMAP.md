@@ -2,7 +2,7 @@
 
 Where Universal Converter is going. Released changes are in [CHANGELOG.md](CHANGELOG.md); ideas and requests are welcome as [issues](https://github.com/EmaLau/universal-converter/issues/new/choose).
 
-**Current version:** 2.8.1 (December 2026): ~200 formats, PDF tools with OCR, API keys, ready-made Docker image, Nextcloud app, web interface in English and Italian, image for amd64 and arm64, conversion options and presets, previews, installable app, PDF slides to PowerPoint, PDF tables, web pages as articles, transcription, batch conversions, automatic OCR, substitute fonts, subtitles, email and Graphviz.
+**Current version:** 3.0.0 (December 2026): ~200 formats, 25 PDF tools with OCR, chains and a magic folder, API keys, ready-made Docker image, Nextcloud app, web interface in English and Italian, image for amd64 and arm64, conversion options and presets, previews, installable app, PDF slides to PowerPoint, PDF tables, web pages as articles, transcription, batch conversions, automatic OCR, substitute fonts, subtitles, email and Graphviz.
 
 ## 2.2 — an English interface
 
@@ -14,11 +14,7 @@ Where Universal Converter is going. Released changes are in [CHANGELOG.md](CHANG
 
 ## 2.3 — PDF tools through Plico ✅
 
-Universal Converter stays focused on **formats**; the advanced PDF tools (password, watermark and page numbers, PDF/A, organize pages, sign, redact, forms, compare…) live in the sister project [Plico](https://github.com/EmaLau/plico), which already sends Office files to the converter. The two work together instead of duplicating code.
-
-- [x] **`PLICO_URL`**: when set, the web page shows a *More PDF tools in Plico* card (2.2.2).
-- [x] Open a converted PDF directly in Plico, without downloading and uploading it again: *Open in Plico* (2.3.0).
-- [x] PDF tools in the **Nextcloud menu**: covered by Plico's own Nextcloud app (*PDF tools* in the right-click menu).
+The advanced PDF tools lived in the sister project [Plico](https://github.com/EmaLau/plico), linked from the web page. In 3.0 they moved here: see below.
 
 ## 2.4 — integrations and operations ✅ (in 2.3.0)
 
@@ -60,6 +56,17 @@ Universal Converter stays focused on **formats**; the advanced PDF tools (passwo
 - [x] Jobs that **survive a restart**, memory limit for Python converters, web page tests in a real browser, live
   Whisper test in CI.
 
+## 3.0.0 — one service for formats and PDF ✅
+
+Plico becomes part of Universal Converter: one service, one Nextcloud app, one set of API keys.
+
+- [x] **All of Plico's tools**: 25 PDF tools, with page thumbnails, areas drawn on the page and private files.
+- [x] **Chains of tools**, saved on `/admin`, and the **magic folder** in Nextcloud, for format conversions too.
+- [x] **One Nextcloud app** with *Convert to…* and *PDF tools*.
+- [x] **"PDF only" image**, less than half the size.
+- [x] **Compatibility for one version**: Plico's old API addresses, keys and chains.
+- [ ] Signature and annotations tried with a finger on more phones.
+
 ## Next
 
 - [ ] Use the `/metrics` data to choose what comes first.
@@ -67,10 +74,10 @@ Universal Converter stays focused on **formats**; the advanced PDF tools (passwo
 
 ## Later
 
-- Watched folder and automatic rules in Nextcloud, notifications when a long conversion ends.
+- Notifications when a long conversion ends.
 - iPhone Shortcuts documented, a small CLI (`uconv file.docx pdf`), n8n / Paperless-ngx integrations.
 - Subtitle translation with a local LibreTranslate, collections of web articles in one EPUB.
-- A "lite" image without Calibre, LibreOffice and video.
+- Remove Plico's old API addresses (4.0).
 
 ## Maintenance (ongoing)
 
@@ -84,4 +91,3 @@ Universal Converter stays focused on **formats**; the advanced PDF tools (passwo
 - Accounts and logins for the web page: put it behind a reverse proxy with authentication if it must be reachable from outside a trusted network.
 - A hosted (SaaS) version: the whole point is that files stay on your server.
 - Conversions that need proprietary software or cloud services.
-- Copies of the PDF tools that Plico already has: they are reached through Plico instead.

@@ -28,11 +28,29 @@ if TYPE_CHECKING:
 
 CHUNK = 4 * 1024 * 1024
 JANITOR_EVERY = 600
+SENSITIVE_HOURS = 1.0  # risultati riservati mai scaricati
+MAX_EXTRA_BYTES = 20 * 1024 * 1024  # file in piu' di uno strumento PDF (es. l'immagine della firma)
 STAGED_HOURS = 1.0  # file scaricati da un indirizzo e non ancora convertiti
 
 
 class Upload(Protocol):
     async def read(self, size: int = -1) -> bytes: ...
+
+
+
+class LocalUpload:
+    """File gia' sul disco del server, al posto di un file caricato (cartella magica)."""
+
+    def __init__(self, path: Path):
+        self.path, self.pos = path, 0
+
+    async def read(self, size: int = -1) -> bytes:
+        with self.path.open("rb") as fh:
+            fh.seek(self.pos)
+            data = await asyncio.to_thread(fh.read, size)
+        self.pos += len(data)
+        return data
+
 
 MAX_BATCH_FILES = 2000  # file di un archivio convertiti in blocco
 SUBTITLE_EXTS = ("srt", "vtt", "ass", "ssa")
@@ -79,6 +97,7 @@ class Job:
     batch: bool = False                  # archivio: ogni file contenuto convertito in ``target``
     extras: dict = field(default_factory=dict)  # file in piu' (es. "subtitles": percorso dei sottotitoli da aggiungere)
     task: asyncio.Task | None = field(default=None, repr=False)
+    names: list[str] = field(default_factory=list)  # nomi originali dei file di uno strumento PDF
     tool_name: str = ""                  # nome dello strumento PDF (per riprenderlo dopo un riavvio)
 
     @property
@@ -87,6 +106,11 @@ class Job:
 
     def input_files(self) -> list[Path]:
         return self.inputs or [self.input_path]
+
+    @property
+    def sensitive(self) -> bool:
+        """Dati riservati: niente stato su disco e risultato cancellato dopo il download."""
+        return bool(self.tool and self.tool.sensitive)
 
 
 @dataclass
@@ -128,6 +152,9 @@ class JobManager:
         if not self.settings.keep_jobs:
             shutil.rmtree(self.settings.jobs_dir, ignore_errors=True)  # lavori di un avvio precedente: via
         shutil.rmtree(self.staged_dir, ignore_errors=True)
+        for pattern in ("quick-*", "magic-*"):  # informazioni e miniature (app.py) o cartella magica interrotte
+            for d in self.settings.work_dir.glob(pattern):
+                shutil.rmtree(d, ignore_errors=True)
         self.settings.jobs_dir.mkdir(parents=True, exist_ok=True)
         if self.settings.keep_jobs:
             self._restore()
@@ -136,14 +163,14 @@ class JobManager:
     # --------------------------------------------------------------------------- stato su disco (KEEP_JOBS)
     def _persist(self, job: Job) -> None:
         """Scrive job.json nella cartella del lavoro (percorsi relativi alla cartella)."""
-        if not self.settings.keep_jobs or not job.dir.exists():
+        if not self.settings.keep_jobs or job.sensitive or not job.dir.exists():
             return
         rel = lambda p: str(Path(p).relative_to(job.dir)) if p else ""  # noqa: E731
         data = {"version": 1, "id": job.id, "filename": job.filename, "src_ext": job.src_ext, "target": job.target,
                 "meta": job.meta, "state": job.state, "created": job.created, "started": job.started,
                 "finished": job.finished, "error": job.error, "out_path": rel(job.out_path),
                 "out_name": job.out_name, "note": job.note, "tool": job.tool.name if job.tool else "",
-                "opts": job.opts, "lang": job.lang, "inputs": [rel(p) for p in job.inputs], "key_id": job.key_id,
+                "opts": job.opts, "lang": job.lang, "inputs": [rel(p) for p in job.inputs], "names": job.names, "key_id": job.key_id,
                 "callback_url": job.callback_url, "webhook": job.webhook, "size_in": job.size_in,
                 "options": job.options, "preview": job.preview, "batch": job.batch,
                 "extras": {k: rel(v) for k, v in job.extras.items()}}
@@ -191,7 +218,7 @@ class JobManager:
                       meta=data["meta"], state=data["state"], created=data["created"], started=data["started"],
                       finished=data["finished"], error=data["error"], out_path=ab(data["out_path"]),
                       out_name=data["out_name"], note=data["note"], opts=data["opts"], lang=data["lang"],
-                      inputs=[d / r for r in data["inputs"]], key_id=data["key_id"],
+                      inputs=[d / r for r in data["inputs"]], names=data.get("names", []), key_id=data["key_id"],
                       callback_url=data["callback_url"], webhook=data["webhook"], size_in=data["size_in"],
                       options=data["options"], preview=data["preview"], batch=data["batch"],
                       extras={k: str(d / v) for k, v in data["extras"].items()})
@@ -339,33 +366,48 @@ class JobManager:
 
     async def create_tool(self, uploads: list[tuple[Upload, str | None]], tool: PdfTool, opts: dict,
                           meta: str = "", lang: str = "it", *, key_id: str = "", limits: dict | None = None,
-                          callback_url: str = "") -> Job:
-        """Lavoro di uno strumento PDF: uno o piu' file caricati, nell'ordine ricevuto."""
+                          callback_url: str = "", extras: dict[str, tuple[Upload, str]] | None = None) -> Job:
+        """Lavoro di uno strumento PDF: uno o piu' file caricati, nell'ordine ricevuto.
+        ``extras``: file in piu' chiesti dalle opzioni (nome dell'opzione -> file), es. l'immagine della firma."""
+        extras = extras or {}
+        for o in tool.file_options:
+            if o.get("required") and o["name"] not in extras:
+                raise JobError(400, f"manca '{o['label']}'")
         if not tool.min_files <= len(uploads) <= tool.max_files:
             if tool.max_files == 1:
-                raise JobError(400, f"{tool.title}: carica un PDF alla volta")
-            raise JobError(400, f"{tool.title}: servono da {tool.min_files} a {tool.max_files} PDF")
+                raise JobError(400, f"{tool.title}: carica un file alla volta")
+            raise JobError(400, f"{tool.title}: servono da {tool.min_files} a {tool.max_files} file")
         names = [safe_filename(name) for _, name in uploads]
-        bad = [n for n in names if ext_of(n) != "pdf"]
+        bad = [n for n in names if ext_of(n) not in tool.accept]
         if bad:
-            raise JobError(400, f"{tool.title} accetta solo PDF: {bad[0]}")
+            if len(tool.accept) > 50:  # le catene: qualsiasi file che si possa convertire
+                raise JobError(400, f"Non so convertire .{ext_of(bad[0]) or '?'} in .pdf")
+            kinds = "solo PDF" if tool.accept == ("pdf",) else "PDF e immagini" if "pdf" in tool.accept else "solo immagini"
+            raise JobError(400, f"{tool.title} accetta {kinds}: {bad[0]}")
         if len(self.jobs) >= self.settings.max_queue:
             raise JobError(503, "Troppi lavori in corso: riprova tra poco")
         budget = self._check_limits(key_id, limits)
         job_id = uuid.uuid4().hex
-        job = Job(id=job_id, dir=self.settings.jobs_dir / job_id, filename=names[0], src_ext="pdf",
-                  target="zip" if tool.name == "split" else "pdf", meta=meta[:2000], tool=tool, opts=opts, lang=lang,
-                  key_id=key_id, callback_url=callback_url)
+        job = Job(id=job_id, dir=self.settings.jobs_dir / job_id, filename=names[0], src_ext=ext_of(names[0]),
+                  target=tool.out, meta=meta[:2000], tool=tool, opts=opts, lang=lang,
+                  key_id=key_id, callback_url=callback_url, names=names)
         job.dir.mkdir(parents=True)
         total = 0
         try:
             for i, (upload, _) in enumerate(uploads, 1):
-                path = job.dir / f"input-{i:03d}.pdf"
+                path = job.dir / f"input-{i:03d}.{ext_of(names[i - 1])}"
                 size = await self._save(upload, path, None if budget is None else budget - total)
                 if size == 0:
                     raise JobError(400, f"File vuoto: {names[i - 1]}")
                 total += size
                 job.inputs.append(path)
+            for n, (upload, _) in extras.items():
+                path = job.dir / f"extra-{n}"
+                size = await self._save(upload, path, None if budget is None else budget - total)
+                if not 0 < size <= MAX_EXTRA_BYTES:
+                    raise JobError(400, f"File vuoto o troppo grande: {n} (al massimo {MAX_EXTRA_BYTES >> 20} MB)")
+                total += size
+                job.extras[n] = str(path)
         except BaseException:
             shutil.rmtree(job.dir, ignore_errors=True)
             raise
@@ -373,6 +415,21 @@ class JobManager:
         self.jobs[job.id] = job
         self._persist(job)
         job.task = asyncio.create_task(self._process(job))
+        return job
+
+    async def wait(self, job: Job) -> Job:
+        """Aspetta la fine di un lavoro (API di Plico e cartella magica); se chi aspetta si ferma, si ferma anche il lavoro."""
+        try:
+            if job.task:
+                await job.task
+        except asyncio.CancelledError:
+            if not self._stopping:
+                self.drop(job)
+            raise
+        if job.state != "done" or not job.out_path:
+            err = job.error or "errore"
+            self.drop(job)
+            raise JobError(400, err)
         return job
 
     async def _save(self, upload: Upload, dest: Path, budget: int | None = None) -> int:
@@ -445,6 +502,8 @@ class JobManager:
              "created": job.created, "finished": job.finished or None}
         if job.tool:
             d |= {"tool": job.tool.name, "files": len(job.inputs)}
+            if job.sensitive:
+                d["once"] = True  # il risultato si scarica una volta sola
         if job.note:
             d["note"] = job.note
         if job.options:
@@ -490,11 +549,18 @@ class JobManager:
         """Fine di un lavoro: cancella i file caricati, salva lo stato, conta le metriche, chiama il webhook.
         Un lavoro interrotto dallo spegnimento (di nuovo "queued") tiene file e stato per il riavvio."""
         if job.state == "queued":
+            if job.sensitive:
+                shutil.rmtree(job.dir, ignore_errors=True)
             self._persist(job)
             return
         job.finished = time.time()
         for f in job.input_files():
             f.unlink(missing_ok=True)
+        if job.tool:
+            for f in job.extras.values():
+                Path(f).unlink(missing_ok=True)
+            if job.sensitive:
+                job.opts = {}
         self._persist(job)
         kind = job.tool.name if job.tool else "convert"
         self.completed[(kind, job.state)] += 1
@@ -507,8 +573,9 @@ class JobManager:
     @staticmethod
     def _clean(job: Job, msg: str) -> str:
         """Toglie dai messaggi d'errore i percorsi interni (/work/jobs/<id>/step1/...): resta il nome del file."""
-        msg = re.sub(re.escape(str(job.dir)) + r"/(batch/(in/)?(\d+/)?)?(step\d+/)?", "", msg)
-        return re.sub(r"(/[\w.-]+)*/jobs/[0-9a-f]{32}/(batch/(in/)?(\d+/)?)?(step\d+/)?", "", msg)
+        inner = r"/(batch/(in/)?(\d+/)?)?(step\d+/)?(f\d+/(p\d+/)?(step\d+/)?)?"
+        msg = re.sub(re.escape(str(job.dir)) + inner, "", msg)
+        return re.sub(r"(/[\w.-]+)*/jobs/[0-9a-f]{32}" + inner, "", msg)
 
     def payload(self, job: Job) -> dict:
         """Stato del lavoro per il webhook, nella lingua del lavoro."""
@@ -654,7 +721,8 @@ class JobManager:
         for st in [s for s in self.staged.values() if now - s.created > STAGED_HOURS * 3600]:
             self.staged.pop(st.id, None)
             shutil.rmtree(st.path.parent, ignore_errors=True)
-        old = [j for j in self.jobs.values() if j.finished and now - j.finished > self.settings.retain_hours * 3600]
+        keep = lambda j: min(self.settings.retain_hours, SENSITIVE_HOURS) if j.sensitive else self.settings.retain_hours  # noqa: E731
+        old = [j for j in self.jobs.values() if j.finished and now - j.finished > keep(j) * 3600]
         for job in old:
             self.drop(job)
         return len(old)

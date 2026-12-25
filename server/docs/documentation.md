@@ -23,7 +23,7 @@ The project has three independent parts:
 - about **200 input extensions**;
 - more than **3,000 source → target combinations**;
 - **17 programs** (LibreOffice, FFmpeg, ImageMagick, Pandoc, Calibre, Poppler, Ghostscript, qpdf, OCRmyPDF with Tesseract, librsvg, LibRaw, img2pdf, pdf2docx, libarchive, 7-Zip, Xournal++, fontTools), plus data conversions written in Python;
-- **7 PDF tools**: merge, split, extract pages, remove pages, rotate, compress, OCR;
+- **25 PDF tools**: pages (merge, split, reorder, size, several pages per sheet…), editing (signature, annotations, forms, watermark), security (redact, passwords, metadata, compare, repair), scanner, OCR and PDF/A;
 - a self-test that actually runs every combination for its sample files (more than 300 conversions).
 
 # Supported formats
@@ -127,7 +127,18 @@ Without the conversion programs installed on your computer, the page and the API
 
 ## Architectures
 
-The image is based on Debian 13 (trixie) and runs on both x86-64 (PCs, NAS, servers) and ARM64 (Apple Silicon Macs, Raspberry Pi 4/5). The ready-made image on ghcr.io is x86-64 only: on ARM64 build it with `docker compose up -d --build`.
+The image is based on Debian 13 (trixie) and runs on both x86-64 (PCs, NAS, servers) and ARM64 (Apple Silicon Macs, Raspberry Pi 4/5). The ready-made image on ghcr.io contains both versions.
+
+## The "PDF only" image
+
+If you only need the PDF tools, use the `pdf` tag (or `3.0-pdf`, `3.0.0-pdf`): about 400 MB to download instead of 1 GB, and 1.5 GB on disk instead of 3.8. It does not contain LibreOffice, Calibre, FFmpeg, Pandoc and ImageMagick; you keep all the PDF tools, chains, OCR, the conversions from PDF to Word, Excel, text, HTML and images, and images to PDF.
+
+```bash
+CONVERTER_TAG=pdf docker compose up -d                                   # with Compose (or CONVERTER_TAG=pdf in .env)
+docker build --build-arg EDITION=pdf -t universal-converter:pdf server/   # built by you
+```
+
+The two images use the same data: switch from one to the other by changing the tag.
 
 # Configuration
 
@@ -145,7 +156,13 @@ Settings go in `.env`, in the project's root folder (start from `.env.example`).
 | `DISABLED_CONVERSIONS` | empty | Conversions to hide, comma-separated. Example: `heic>avif,pdf>epub`. |
 | `CONVERTER_ADMIN_PASSWORD` | empty | Password for the `/admin` page that manages [API keys](#api-keys). It can also be written in `/work/data/admin-password`. Without a password the admin area stays disabled. |
 | `API_REQUIRE_KEY` | `false` | Initial value of the *Key required for the API* switch; afterwards the value saved on the `/admin` page wins. |
-| `PLICO_URL` | *(empty)* | Address of a [Plico](https://github.com/EmaLau/plico) instance, as the browser reaches it (`http://nas:30128`), or just `:30128` for the same host on another port. When set, the web page shows a *More PDF tools in Plico* card, and PDF results get an *Open in Plico* button (Plico needs `CONVERTER_URL` and `CONVERTER_API_KEY`). |
+| `PLICO_API` | `true` | Plico's old API addresses (see [Moving from Plico](#moving-from-plico)). `false` turns them off. |
+| `NEXTCLOUD_URL` | *(empty)* | Address of Nextcloud for the [magic folder](#magic-folder-in-nextcloud), as the server reaches it. Empty = feature off. |
+| `NEXTCLOUD_USER` | *(empty)* | Nextcloud user who owns the folder. |
+| `NEXTCLOUD_PASSWORD_FILE` | `/work/data/nextcloud-password` | File with an **app password** (Nextcloud: Settings → Security), not the login one. `NEXTCLOUD_PASSWORD` works too. |
+| `NEXTCLOUD_MAGIC_DIR` | `Convertitore` | Folder that holds the folders of the chains. |
+| `NEXTCLOUD_POLL_SECONDS` | `60` | Seconds between checks (at least 15). |
+| `NEXTCLOUD_MAGIC_LANG` | `it` | Language of the subfolders: `it` (Fatti, Originali, Errori) or `en` (Done, Originals, Errors). |
 | `WEBHOOK_SECRET` | *(empty)* | Signs the webhooks: `X-Converter-Signature: sha256=<HMAC-SHA256 of the body>`. |
 | `WEBHOOK_HOSTS` | *(empty)* | Hosts allowed in `callback_url`, comma-separated (`n8n.lan, paperless`). Empty = any host. |
 | `METRICS` | `true` | `false` turns off `GET /metrics`. |
@@ -277,19 +294,71 @@ Installing and sharing need **HTTPS** (or `localhost`): browsers do not enable t
 
 ## PDF tools
 
-The **PDF** filter shows the PDF tools. They work like the conversions (drag the files, press the button, download), but take options instead of a target format:
+The **PDF tools** part of the home page groups them in four blocks: Pages, Edit, Security, To and from PDF. They work like the conversions (drag the files, press the button, download), but take options instead of a target format:
 
 | Tool | What it does | Options |
 |---|---|---|
-| **Unisci PDF** (merge) | Several PDFs in one, in the order shown: the arrows change it | — |
-| **Dividi PDF** (split) | One PDF per page, or one per range; the result is a ZIP | Ranges, e.g. `1-3, 4-6, 7-` (empty = one file per page) |
+| **Unisci PDF** (merge) | Several PDFs and images in one PDF, in the order shown: the arrows change it. The documents' bookmarks are kept | One bookmark per file (on by default) |
+| **Dividi PDF** (split) | One PDF per page, or one per range; the result is a ZIP | Ranges, e.g. `1-3, 4-6, 7-` (empty = the whole document); pages per file, when there are no ranges |
 | **Estrai pagine** (extract) | A new PDF with only the chosen pages | Pages, e.g. `1-3, 5, 8-` |
 | **Togli pagine** (remove) | The same PDF without the chosen pages | Pages |
 | **Ruota PDF** (rotate) | Rotates all pages, or only some | 90° clockwise, 180°, 90° counter-clockwise; pages (empty = all) |
-| **Comprimi PDF** (compress) | Recompresses images with Ghostscript. If the result is not smaller, you get the original back | Low (print quality), medium, high (smallest file) |
-| **OCR PDF** | Adds the recognised text under the page images (OCRmyPDF + Tesseract): scans become searchable and copyable | Languages (default `ita+eng`); redo OCR on pages that already have text |
+| **Comprimi PDF** (compress) | Recompresses images with Ghostscript. If the result is not smaller, you get the original back | Low (print quality), medium, high (smallest file); greyscale |
+| **OCR PDF** | Adds the recognised text under the page images (OCRmyPDF + Tesseract): scans become searchable and copyable | Languages (default `ita+eng`); redo OCR on pages that already have text; straighten crooked pages |
+| **Oscura PDF** (redact) | Really removes words, personal data and areas: the text and the pixels under the black boxes are gone, not just covered | Words or phrases, one per line; email addresses, phone numbers, IBANs, Italian tax codes, card numbers; areas drawn on the page; regular expression; also remove the metadata (on by default) |
+| **Firma PDF** (sign) | Puts the image of your signature on the page. It is a picture, not a digital signature with a certificate | Signature drawn by hand, or an image (PNG, JPG or WebP); position drawn on the page (empty = bottom right of the last page) |
+| **Confronta PDF** (compare) | The differences between two versions, page by page: words removed and added, changed areas | Precision, from 36 to 200 DPI (default 72) |
+| **Riordina pagine** (organize) | Move, turn, repeat or remove pages on their thumbnails | Order, which can also be typed: `3, 1-2, 4r90` (`r90` = turned by 90°) |
+| **Formato e margini** (resize) | Brings all pages to the same size, or removes the margins | A4, A3, A5, Letter or Legal and a margin; white margins found automatically; exact margins in millimetres |
+| **Più pagine per foglio** (nup) | 2, 4, 6, 8, 9 or 16 pages per sheet, or a booklet to print double-sided and fold | Pages per sheet, paper, space between pages |
+| **Numeri e filigrana** (stamp) | Page numbers, text or image watermark, header and footer | Position, format, colour, opacity, angle. In the texts: `{n}` page, `{tot}` total, `{date}` date, `{file}` name |
+| **Annota PDF** (annotate) | Highlighter, text, notes, boxes, arrows and freehand drawing on the page | Annotations that stay editable, or part of the page |
+| **Compila moduli** (fill) | Shows the fields of a PDF form and fills them in | Lock the fields afterwards |
+| **Proteggi PDF** (protect) | A password to open it, with AES-256 encryption. If you forget it, the file cannot be opened any more | Printing, copying and editing permissions; owner password |
+| **Sblocca PDF** (unlock) | Removes the password from a PDF you can open | Password |
+| **Metadati PDF** (metadata) | Changes title, author, subject and keywords | Remove metadata, attachments, scripts and hidden text |
+| **Ripara PDF** (repair) | Recovers a damaged PDF that does not open | — |
+| **Immagini in PDF** (images) | Several images (HEIC too) in one PDF, one per page. Rotated photos are straightened | Page as large as the image, or a fixed size; margin |
+| **Scanner** (scan) | Photos of documents: finds the edges of the sheet, straightens it and cleans the background | Colour, greyscale, black and white; paper |
+| **Estrai le immagini** (extract_images) | The original images of the PDF, in a ZIP | — |
+| **PDF in Xournal++** (xournal) | A `.xopp` file to annotate by hand | The PDF as background (in a ZIP), or images in a single file |
+| **PDF/A** (pdfa) | The format for keeping documents for a long time | OCR of scans |
 
-Page ranges: `5` is one page, `1-3` a range, `8-` from page 8 to the end, separated by commas. With several files, every tool except merge runs once per file with the same options.
+Page ranges: `5` is one page, `1-3` a range, `8-` from page 8 to the end, separated by commas. With several files, every tool except merge, compare, images and scan runs once per file with the same options.
+
+**Private files.** Redact, sign, protect, unlock and fill treat files and options as private: the options (words to remove, signature) are never written to the job's state and are forgotten when the job ends, the job does not survive a restart, and the result is deleted **after the first download**, or after one hour. Save it when you download it: a second download is not possible.
+
+A scan has no text to search: run OCR PDF first, or draw the areas. If nothing is found, the job says so and the PDF still contains everything. A redacted scan can be much larger than the original, because the images of the changed pages are saved again without loss: compress it afterwards.
+
+## Chains of tools
+
+**Several steps in a row** applies several tools to the same file, one after the other, and returns only the final result: for example OCR, page numbers and compression. Steps can be added, moved and removed, up to 12. It takes up to 50 files: with one you get `name-processed.pdf`, with several a ZIP.
+
+- Files that are not PDFs (Word, images…) are converted to PDF first.
+- The last step can be **Convert the result**, for example to Word.
+- Tools allowed: compress, OCR, numbers and watermark, metadata, rotate, extract, remove and organize pages, size and margins, several pages per sheet, redact, unlock, protect, PDF/A and repair.
+
+Chains you use often are saved with a name on the `/admin` page (**Chains of steps**), then picked from the web page, the API, the Nextcloud menu and the magic folder. Three are ready: *Compress and number*, one for archiving (OCR + PDF/A) and one that cleans a file before sharing it. A password in a chain stays on the server in `chains.json`, readable only by the service, and never goes back to the browser.
+
+## Magic folder in Nextcloud
+
+Put a file in a Nextcloud folder and shortly after the result is next to it, from a phone or a computer, without opening this page.
+
+1. In Nextcloud create an **app password** (Settings → Security) and write it in the file `/work/data/nextcloud-password`.
+2. Set `NEXTCLOUD_URL` and `NEXTCLOUD_USER` and restart.
+3. On the `/admin` page turn on **Magic folder** for the chains you want. A chain with the single step *Convert the result* is a plain format conversion, for example Word to PDF.
+
+For each chain the service creates a folder with its name inside `Convertitore` (`NEXTCLOUD_MAGIC_DIR`). With `NEXTCLOUD_MAGIC_LANG=en`:
+
+```
+Convertitore/
+  Compress and number/      ← put the files here
+    Done/                   results
+    Originals/              the source files, after processing
+    Errors/                 the files that failed, with the reason in a .txt
+```
+
+Nothing is deleted or overwritten: if a name is taken, the new file becomes `name (2).pdf`. Hidden files are ignored, and a file still being uploaded waits for the next round. The `/admin` page shows how many files were processed and the last problem.
 
 # API
 
@@ -303,11 +372,11 @@ Keys are created on the `/admin` page, modelled on Gokapi. To enable it set `CON
 
   | Permission | Calls |
   |---|---|
-  | `formats` | `GET /api/formats`, `GET /api/plan/{src}/{dst}`, `GET /api/pdf` |
+  | `formats` | `GET /api/formats`, `GET /api/plan/{src}/{dst}`, `GET /api/pdf`, `GET /api/pdf/chains` |
   | `convert` | `POST /api/jobs`, `POST /api/pdf/{tool}` |
   | `jobs` | `GET /api/jobs/{id}`, `GET /api/jobs/{id}/download`, `POST /api/jobs/zip`, `DELETE /api/jobs/{id}` |
 
-  A full client, such as the Nextcloud app or Plico, needs all three.
+  A full client, such as the Nextcloud app, needs all three.
 - The full key is shown **only once**, when it is created: the server keeps only its SHA-256 fingerprint. The page shows the start of the key, when it was created and when it was last used; permissions can be changed and keys revoked.
 - Scripts send the key in the `apikey` header. It is checked **before** the file is received: `401` for a wrong or revoked key, `403` for a missing permission.
 - The web page needs no key: opening it gives a signed session cookie.
@@ -332,6 +401,11 @@ curl -H "apikey: uconv_..." -F file=@report.docx -F target=pdf http://localhost:
 | `POST` | `/api/fetch` | Download a file from a web address, to convert it |
 | `POST` | `/api/jobs` | Create a job by uploading a file |
 | `GET` | `/api/pdf` | Available PDF tools and their options |
+| `GET` | `/api/pdf/chains` | Saved chains of tools |
+| `POST` | `/api/pdf/chain` | Starts a chain of tools |
+| `POST` | `/api/pdf/info` | Pages, size and metadata of a PDF, at once |
+| `POST` | `/api/pdf/thumbs` | Thumbnails of the pages, at once |
+| `POST` | `/api/pdf/fields` | Fields of a PDF form, at once |
 | `POST` | `/api/pdf/{tool}` | Start a PDF tool on one or more PDFs |
 | `GET` | `/api/jobs/{id}` | Job status |
 | `GET` | `/api/jobs/{id}/download` | Download the result |
@@ -360,7 +434,7 @@ Also used by the Docker healthcheck. It never requires a key. `programs` tells w
   "tools": ["Calibre", "FFmpeg", "ImageMagick", "LibreOffice", "..."],
   "retain_hours": 6.0,
   "max_upload_bytes": 21474836480,
-  "plico_url": "",
+  "edition": "full",
   "previews": true,
   "url_import": true,
   "same": ["jpg", "png", "mp3", "mp4", "..."],
@@ -537,16 +611,34 @@ The available PDF tools with their options (name, type, default, choices), in th
 
 ## `POST /api/pdf/{tool}`
 
-Starts a PDF tool: `merge`, `split`, `extract`, `remove`, `rotate`, `compress` or `ocr`. A `multipart/form-data` request with:
+Starts a PDF tool: `merge`, `split`, `extract`, `remove`, `rotate`, `compress`, `ocr`, `redact`, `sign`, `compare`, `organize`, `resize`, `nup`, `stamp`, `annotate`, `fill`, `protect`, `unlock`, `metadata`, `repair`, `images`, `scan`, `extract_images`, `xournal` or `pdfa`. A `multipart/form-data` request with:
 
 | Field | Tools | Description |
 |---|---|---|
-| `files` | all | One PDF; for `merge` from 2 to 50, repeating the field in the desired order |
+| `files` | all | One PDF; for `merge` from 2 to 50, repeating the field in the desired order; for `compare` two, the old version first; for `images` and `scan` from 1 to 200. `merge` and `images` accept PDFs and images, `scan` only images |
 | `pages` | `split`, `extract`, `remove`, `rotate` | Page ranges, e.g. `1-3, 5, 8-`; required for `extract` and `remove` |
 | `angle` | `rotate` | `90` (default), `180` or `270`, clockwise |
 | `level` | `compress` | `low`, `medium` (default) or `high` |
 | `lang` | `ocr` | Tesseract languages joined by `+` (default `ita+eng`); the image includes `ita`, `eng` and `osd` |
 | `force` | `ocr` | `true` to redo OCR on pages that already have text (by default they are left untouched) |
+| `terms` | `redact` | Words or phrases to remove, one per line |
+| `email`, `phone`, `iban`, `cf`, `card` | `redact` | `true` to remove that kind of data (`cf` = Italian tax code) |
+| `regex` | `redact` | Regular expression, up to 500 characters |
+| `areas` | `redact` | Areas to remove, as JSON: `[{"page": 1, "box": [x0, y0, x1, y1]}]`. Pages start at 1 (`0` = last); coordinates are fractions of the page from 0 to 1, from the top left |
+| `clean_metadata` | `redact` | `true` (default) also removes author, title and other metadata |
+| `image` | `sign` | Image of the signature, up to 20 MB; required |
+| `area` | `sign` | Position, one area in the same format as `areas` |
+| `dpi` | `compare` | Precision, from 36 to 200 (default 72) |
+| `bookmarks` | `merge` | `true` (default) adds one bookmark per file |
+| `every` | `split` | Pages per file, when `pages` is empty (default 1) |
+| `gray` | `compress` | `true` for greyscale |
+| `deskew` | `ocr` | `true` to straighten crooked pages |
+| `order` | `organize` | Pages in the final order, e.g. `3, 1-2, 4r90`; required |
+| `password` | `protect`, `unlock` | Password; required for `protect` |
+| `values` | `fill` | Field values, as JSON: `{"name": "Mario", "agree": true}`; the names come from `POST /api/pdf/fields` |
+| `marks` | `annotate` | Annotations, as JSON: `page` and `type` (`highlight`, `rect`, `text` with `box`; `note`, `arrow`, `ink` with `points`), plus `color` and `text`. Coordinates as in `areas` |
+| `flatten` | `annotate`, `fill` | `true` to make annotations or fields part of the page |
+| others | all | The options of `resize`, `nup`, `stamp`, `metadata`, `images`, `scan`, `xournal` and `pdfa` are listed, with values and choices, by `GET /api/pdf` |
 | `meta` | all | Free text returned in the status |
 | `callback_url` | all | Webhook called when the job ends (see *Webhooks*) |
 
@@ -556,7 +648,37 @@ It returns `201` with the job status, which also has `tool`, `files` and, when u
 curl -s -F files=@a.pdf -F files=@b.pdf http://localhost:8080/api/pdf/merge
 curl -s -F files=@report.pdf -F pages="2-4" http://localhost:8080/api/pdf/extract
 curl -s -F files=@scan.pdf -F lang=ita+eng http://localhost:8080/api/pdf/ocr
+curl -s -F files=@contract.pdf -F terms="Mario Rossi" -F iban=true http://localhost:8080/api/pdf/redact
+curl -s -F files=@contract.pdf -F image=@signature.png http://localhost:8080/api/pdf/sign
+curl -s -F files=@old.pdf -F files=@new.pdf http://localhost:8080/api/pdf/compare
+curl -s -F files=@report.pdf -F order="3, 1-2" http://localhost:8080/api/pdf/organize
+curl -s -F files=@draft.pdf -F numbers=true -F watermark=DRAFT http://localhost:8080/api/pdf/stamp
 ```
+
+Tools with `"sensitive": true` in `GET /api/pdf` (`redact`, `sign`, `protect`, `unlock` and `fill`) have `"once": true` in the job status: the first download deletes the job, and later calls return `404`.
+
+## `POST /api/pdf/chain` and `GET /api/pdf/chains`
+
+Several tools one after the other in a single job (see [Chains of tools](#chains-of-tools)). Besides `files` (1 to 50) it takes **one** of these fields:
+
+- `chain`: id or name of a saved chain, from `GET /api/pdf/chains`;
+- `steps`: the steps in JSON, 1 to 12. Each step has `tool` and `options`, with the same names and values as `POST /api/pdf/{tool}`. The last one can be a conversion: `{"tool": "convert", "target": "docx"}`.
+
+```bash
+curl -s -F files=@scan.pdf -F chain="Compress and number" http://localhost:8080/api/pdf/chain
+curl -s -F files=@report.docx -F 'steps=[{"tool": "stamp", "options": {"watermark": "DRAFT"}}, {"tool": "compress", "options": {"level": "high"}}]' \
+  http://localhost:8080/api/pdf/chain
+```
+
+A wrong step is rejected at once with `400`, before the job is created. If one of the steps is private (`redact`, `protect`, `unlock`), the whole job is private (`"once": true`). The passwords of saved chains are never returned: `•••` takes their place.
+
+## `POST /api/pdf/info`, `POST /api/pdf/thumbs` and `POST /api/pdf/fields`
+
+They answer at once, without a job and without waiting in the queue; the file is deleted as soon as the answer is ready. Both take the PDF in the `file` field.
+
+- `info`: pages, protection, page size, metadata and number of form fields.
+- `thumbs`: JPEG thumbnails. Fields: `first` (first page, default 1), `count` (default 50, up to 1000), `width` in pixels (default 160, from 40 to 2000).
+- `fields`: the fields of a form, with name, type, page, value and choices.
 
 ## Complete example with curl
 
@@ -652,7 +774,7 @@ Technically you could turn an Excel sheet into an MP3 (Excel → PDF → image �
 
 # Nextcloud integration
 
-The `nextcloud-app/` app (id `universal_converter`, Nextcloud 30-36) adds a **Converti in…** ("Convert to…") submenu to every file's menu, listing the formats possible for that file. It also works on several selected files: in that case it shows only the formats common to all of them.
+The `nextcloud-app/` app (id `universal_converter`, Nextcloud 30-36) adds a **Converti in…** ("Convert to…") submenu to every file's menu, listing the formats possible for that file, and a **PDF tools** submenu to the menu of PDFs: merge, compress, make searchable (OCR), number the pages, rotate, protect with a password, remove the password, remove hidden data, PDF/A, repair, and the [chains](#chains-of-tools) saved on the server. It also works on several selected files: in that case it shows only the formats common to all of them.
 
 ## Installation
 
@@ -689,7 +811,9 @@ Until `converter_url` is set, the app shows no menu entry. Private addresses (19
 
 Whoever gets there first does the saving: the browser or a **Nextcloud background job**. So the file arrives even if the user closes the page. Nextcloud's cron must be active (Settings → Administration → Basic settings → Background jobs → Cron).
 
-The list of formats is requested from the converter and cached for one hour; if the converter does not answer, the app retries after one minute. After adding formats to the server, clear the cache or wait an hour to see them.
+The PDF tools work the same way, one job per selected file; **Merge** sends them all together, in the order of the selection. Passwords are typed in a dialog of the page and are not stored.
+
+The list of formats is requested from the converter and cached for one hour (5 minutes for the PDF tools and the chains); if the converter does not answer, the app retries after one minute. After adding formats to the server, clear the cache or wait an hour to see them.
 
 ## Upgrading from the old `convertitore` app
 
@@ -787,6 +911,21 @@ Then in root's crontab:
 
 To have a file converted again, delete its entry from `state.json`, or modify the file.
 
+# Moving from Plico
+
+Since 3.0 the converter includes everything [Plico](https://github.com/EmaLau/plico) did: PDF tools, chains, magic folder and Nextcloud menu. One service instead of two.
+
+1. **Copy the data.** Put Plico's `apikeys.json` and `chains.json` (in its `/work/data` folder) in the converter's `/work/data/plico` folder, then restart. Keys and chains are imported once and the files become `*.imported`; the keys and chains you already had do not change. Make a copy of both folders first.
+2. **Update the addresses.** Scripts keep working after changing only the server address: the old paths (`/api/merge`, `/api/compress`, `/api/chain`…) still answer at once with the file, with the `plico_…` keys and the permissions they had. Every answer has the header `Deprecation: true`: these addresses **will be removed in 4.0**. The new ones need a new key (see [`POST /api/pdf/{tool}`](#post-apipdftool)).
+3. **Magic folder.** Set the `NEXTCLOUD_*` variables as in Plico, and `NEXTCLOUD_MAGIC_DIR` to the folder you already used. Turn it off in Plico before turning it on here, otherwise both work on the same files.
+4. **Nextcloud.** Update the `universal_converter` app to 1.2 and disable `strumentipdf`: the *PDF tools* menu is the same.
+
+What changes:
+
+- A PDF with huge pages becomes an image of at most 100 megapixels per page (50 in Plico, with `MAX_PAGE_MPX`); the job note says so.
+- Plico's `MAX_UPLOAD_MB` and `MAX_OUTPUT_MB` limits are `MAX_UPLOAD_GB` and `MAX_OUTPUT_GB` here.
+- Gone: `hf_size` (size of header and footer), `creator` and `producer` in the metadata, the `X-Repair-Method` header, and the `/api/converter-result` address, which only linked the two services.
+
 # Security and privacy
 
 - **Everything stays local.** Files are processed on the server and never sent to external services. The container does not need the Internet to work.
@@ -868,6 +1007,10 @@ server/
     webpage.py      web page -> clean article with embedded images
     transcribe.py   transcription with an OpenAI-compatible Whisper service
     pdftools.py     PDF tools (merge, split, rotate, compress, OCR...) and their options
+    chains.py       chains of tools, saved or written on the spot
+    magic.py        magic folder in Nextcloud (WebDAV)
+    plico.py        Plico's old API addresses and the import of its data
+    pdfops.py       the PDF operations written in Python, information and thumbnails, run in a separate process with a memory limit
     entrypoint.sh   prepares the working folders and starts the server
     static/         web page (a single HTML file, no external dependencies)
   docs/             this documentation (the Italian file becomes /docs at build time)

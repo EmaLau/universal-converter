@@ -23,8 +23,9 @@ class LoadScriptsListener implements IEventListener {
 		if (!$event instanceof LoadAdditionalScriptsEvent) {
 			return;
 		}
-		// La tabella dei formati arriva insieme alla pagina: il JS registra le azioni subito, senza fetch.
+		// La tabella dei formati e gli strumenti PDF arrivano insieme alla pagina: il JS registra le azioni subito, senza fetch.
 		$this->initialState->provideLazyInitialState('formats', fn () => $this->client->formats());
+		$this->initialState->provideLazyInitialState('pdf', fn () => $this->client->pdf());
 		Util::addTranslations(Application::APP_ID);
 		Util::addScript(Application::APP_ID, 'universal_converter');
 	}

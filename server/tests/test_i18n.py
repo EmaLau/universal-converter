@@ -40,7 +40,7 @@ def test_translate_messages():
     assert i18n.t("File vuoto", "it") == "File vuoto"
     assert i18n.t("File vuoto", "en") == "Empty file"
     assert i18n.t("Non so convertire .xyz in .pdf", "en") == "Cannot convert .xyz to .pdf"
-    assert i18n.t("Unisci PDF: servono da 2 a 50 PDF", "en") == "Merge PDF: 2 to 50 PDFs are needed"
+    assert i18n.t("Unisci PDF: servono da 2 a 50 file", "en") == "Merge PDF: 2 to 50 files are needed"
     assert i18n.t("valore non valido per 'Rotazione': 45", "en") == "invalid value for 'Rotation': 45"
     assert i18n.t("dimensione ridotta del 40%", "en") == "size reduced by 40%"
     assert i18n.t("ffmpeg ha restituito 1: Invalid data found", "en") == "ffmpeg returned 1: Invalid data found"

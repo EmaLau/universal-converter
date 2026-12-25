@@ -124,15 +124,6 @@ def test_zip_of_results(client):
     assert "convertiti.zip" in r.headers["content-disposition"]
 
 
-def test_plico_url(tmp_path):
-    g = Graph()
-    g.add("txt", "md", upper, "Upper")
-    g.rebuild()
-    with TestClient(create_app(Settings(work_dir=tmp_path, plico_url=":30128"), g)) as c:
-        assert c.get("/api/formats").json()["plico_url"] == ":30128"
-    assert Settings.from_env({"PLICO_URL": " http://nas:30128 "}).plico_url == "http://nas:30128"
-
-
 def test_fuzz_cases_are_built():
     """I casi di fuzz.py si generano senza programmi esterni (lo ZIP da 1 GB escluso: lento)."""
     import fuzz

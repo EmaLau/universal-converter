@@ -4,24 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Convertitore · Chiavi API</title>
+<title>Convertitore · Area admin</title>
 <script src="static/i18n.js"></script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%234f46e5'/%3E%3Cstop offset='1' stop-color='%2306b6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='url%28%23g%29'/%3E%3Cpath d='M17 25h27l-7-7M47 39H20l7 7' stroke='%23fff' stroke-width='5.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script src="static/steps.js"></script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%230a7c79'/%3E%3Cpath d='M17 25h27l-7-7M47 39H20l7 7' stroke='%23fff' stroke-width='5.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
 :root{
-  --bg:#f6f7fb; --surface:#fff; --surface-2:#eef0f6; --text:#171a2b; --muted:#646b85; --line:#e2e5ef;
-  --accent:#4f46e5; --accent-hover:#4338ca; --ok:#12a150; --err:#dc2626; --sel:#4f46e5;
-  --shadow:0 1px 2px rgba(16,24,40,.05),0 6px 20px rgba(16,24,40,.06); --radius:16px;
-}
-@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
-  --bg:#0e1018; --surface:#161926; --surface-2:#1f2333; --text:#e8eaf4; --muted:#9aa1bd; --line:#2a2f44;
-  --accent:#8b83ff; --accent-hover:#a29cff; --ok:#3ddc84; --err:#ff6b6b; --sel:#a29cff;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
-}}
-:root[data-theme="dark"]{
-  --bg:#0e1018; --surface:#161926; --surface-2:#1f2333; --text:#e8eaf4; --muted:#9aa1bd; --line:#2a2f44;
-  --accent:#8b83ff; --accent-hover:#a29cff; --ok:#3ddc84; --err:#ff6b6b; --sel:#a29cff;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
+  color-scheme:light dark;
+  /* Generati da colori-progetti (~/.claude/skills-progetti/colori-progetti): carta, inchiostro, tipi di file e firma del Convertitore */
+  --carta: light-dark(#fffdf7, #121212);
+  --inchiostro: light-dark(#161616, #f4f4f4);
+  --tenue: light-dark(#5a5a5a, #a8a8a8);
+  --riga: light-dark(#ece6d6, #2a2a2a);
+  --fondo2: light-dark(#f4efe2, #1c1c1c);
+  --firma: light-dark(#0a7c79, #098481);
+  --su-firma: light-dark(#ffffff, #ffffff);
+  --firma-testo: light-dark(#017976, #39b3af);
+  --firma-tenue: light-dark(#d6f8f6, #002d2c);
+  --firma-forte: light-dark(#016260, #5fd3cf);
+  --su-file:light-dark(#161616,#f6f6f6);
+  --bg:var(--carta); --surface:var(--carta); --surface-2:var(--fondo2); --text:var(--inchiostro); --muted:var(--tenue); --line:var(--riga);
+  --accent:var(--firma); --accent-hover:color-mix(in oklab,var(--firma) 86%,#000); --sel:var(--firma-testo);
+  --ok:light-dark(#136c34,#4ade80); --err:light-dark(#b91c1c,#ff9a9a); --shadow:none; --radius:16px;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -30,7 +34,7 @@ a{color:var(--sel)}
 main{max-width:920px;margin:0 auto;padding:36px 16px 64px}
 header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:28px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:var(--text);text-decoration:none}
-.links{display:flex;gap:14px;align-items:center;font-size:14px}
+.links{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:14px}
 h1{font-size:clamp(24px,4vw,34px);line-height:1.1;margin:0 0 8px;letter-spacing:-.015em}
 .lead{color:var(--muted);margin:0 0 22px;max-width:680px}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-top:16px}
@@ -40,7 +44,7 @@ input[type=text],input[type=password]{font:inherit;color:var(--text);background:
 .perms{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 14px;margin:12px 0}
 .check{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
 .check input{accent-color:var(--accent);width:17px;height:17px;flex:none}
-.btn{border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;background:var(--accent);color:#fff}
+.btn{border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;background:var(--accent);color:var(--su-firma)}
 .btn:hover{background:var(--accent-hover)}
 .btn.ghost{background:var(--surface-2);color:var(--text)}
 .btn.ghost:hover{background:var(--line)}
@@ -48,7 +52,8 @@ input[type=text],input[type=password]{font:inherit;color:var(--text);background:
 .btn.danger{background:transparent;color:var(--err);border:1px solid var(--line)}
 .row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .row > label.f{flex:1;min-width:200px}
-.err{color:var(--err);font-size:14px;min-height:1.4em;margin-top:8px}
+.err{color:var(--err);font-size:14px;margin-top:10px} .err:empty{display:none}
+form .row:has(> .btn){margin-top:14px;align-items:center} .khead .row{align-items:center} #chainForm{border-top:1px solid var(--line);padding-top:18px;margin-top:4px} #chainForm > .switch{margin-top:12px}
 .note{font-size:13.5px;color:var(--muted)}
 .newkey{border:1px solid color-mix(in srgb,var(--ok) 45%,var(--line));background:color-mix(in srgb,var(--ok) 8%,var(--surface))}
 code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
@@ -67,6 +72,13 @@ code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13p
 .limits{margin-top:10px;gap:12px}
 .limits .f{flex:1 1 180px}
 .limits input{width:100%}
+.steps{list-style:none;margin:12px 0;padding:0;counter-reset:st} .step{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:8px;counter-increment:st}
+.stephead{display:flex;align-items:center;gap:4px} .stephead b{flex:1;min-width:0} .stephead b::before{content:counter(st) ". "}
+.stepbtn{border:0;background:none;color:var(--text);width:40px;height:40px;border-radius:50%;font-size:17px;cursor:pointer} .stepbtn:hover{background:var(--surface-2)} .stepbtn:disabled{opacity:.3}
+.field{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:44px;font-size:14px} .field>span:first-child{flex:1 1 45%} .field .pop{min-width:0;flex:0 1 auto} .field .pop select{width:100%;max-width:280px} .field.area-text{display:block;padding-bottom:8px}
+.field input:not([type=checkbox]):not([type=color]){max-width:240px} .field input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)} .field textarea{width:100%}
+select,textarea,input[type=number]{font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;max-width:100%}
+:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -76,8 +88,8 @@ code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13p
     <nav class="links"><a href="docs">Documentazione</a><a href="apidocs">Documentazione API</a><span class="lang" data-lang-switch></span><button id="logout" class="btn ghost small hidden">Esci</button></nav>
   </header>
 
-  <h1>Chiavi API</h1>
-  <p class="lead">Le chiavi servono agli script e agli altri servizi (app Nextcloud, Plico, curl, Comandi rapidi di iPhone) per usare l'API. Ognuna ha i suoi permessi e si può revocare in ogni momento. La pagina web non ne ha bisogno.</p>
+  <h1>Area admin</h1>
+  <p class="lead">Le chiavi servono agli script e agli altri servizi (app Nextcloud, curl, Comandi rapidi di iPhone) per usare l'API. Ognuna ha i suoi permessi e si può revocare in ogni momento. La pagina web non ne ha bisogno.</p>
 
   <section id="disabled" class="panel hidden">
     <h2>Area admin disattivata</h2>
@@ -130,6 +142,21 @@ code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13p
       <div class="err" id="listErr"></div>
     </section>
 
+    <section class="panel">
+      <h2>Catene di operazioni</h2>
+      <p class="note">Più operazioni in fila sullo stesso file, con un nome. Si usano dalla pagina web, dall'API, dall'app Nextcloud e dalla cartella magica.</p>
+      <p class="note" id="magicNote"></p>
+      <div id="chains"></div>
+      <form id="chainForm">
+        <h2 id="chainTitle">Nuova catena</h2>
+        <label class="f">Nome<input type="text" id="cname" maxlength="60" placeholder="es. Pronto da spedire" required></label>
+        <div id="csteps"></div>
+        <label class="check switch"><input type="checkbox" id="cmagic"> Cartella magica in Nextcloud</label>
+        <div class="row"><button class="btn" type="submit">Salva la catena</button><button class="btn ghost hidden" type="button" id="ccancel">Annulla</button></div>
+      </form>
+      <div class="err" id="chainErr" role="alert"></div>
+    </section>
+
   </div>
 </main>
 <script>
@@ -162,7 +189,7 @@ async function start() {
   $("#logout").classList.toggle("hidden", !st.logged || !st.admin_login);
   showAdminLogin(st.admin_login, st.has_password);
   showRequire(st.require_key);
-  if (st.logged) { permBoxes($("#newPerms"), [], "new"); load(); }
+  if (st.logged) { permBoxes($("#newPerms"), [], "new"); load(); loadChains(); }
   else if (st.enabled) $("#pw").focus();
 }
 
@@ -197,6 +224,7 @@ async function load() {
       <div class="key" data-id="${k.id}">
         <div class="khead"><div><b translate="no">${esc(k.name)}</b> <span class="mono meta">${esc(k.prefix)}…</span>
           <div class="meta">Creata ${when(k.created)} · ultimo uso: ${when(k.last_used)}</div>
+          ${k.plico.length ? `<div class="meta">Chiave di Plico: sui vecchi indirizzi vale con i permessi che aveva</div>` : ""}
           <div class="meta">Oggi: ${k.used_today_mb} MB · in corso: ${k.active}</div></div>
           <button class="btn danger small" data-del>Revoca</button></div>
         <div class="perms">${Object.entries(PERMS).map(([p, d]) =>
@@ -252,6 +280,53 @@ $("#keys").onchange = async e => {
   catch (err) { $("#listErr").textContent = err.message; load(); }
 };
 
+// ---------------------------------------------------------------- catene
+let editor = null, editing = "", CHAINS = [];
+async function loadChains() {
+  try {
+    if (!editor) {
+      const [tools, formats] = await Promise.all([call("GET", "api/pdf"), call("GET", "api/formats")]);
+      editor = StepsEditor({tools: tools.tools, formats, first: true});
+      $("#csteps").replaceChildren(editor.node);
+    }
+    const j = await call("GET", "admin/api/chains"), m = j.magic;
+    CHAINS = j.chains;
+    $("#magicNote").textContent = m
+      ? `Cartella magica attiva: ${m.url}, cartella ${m.dir}, controllo ogni ${m.poll} s. Elaborati: ${m.stats.processed}, errori: ${m.stats.errors}.` + (m.stats.last_error ? ` Ultimo problema: ${m.stats.last_error}` : "")
+      : "Cartella magica non configurata: servono NEXTCLOUD_URL, NEXTCLOUD_USER e NEXTCLOUD_PASSWORD_FILE sul server.";
+    $("#chains").innerHTML = CHAINS.length ? CHAINS.map(c => `<div class="key" data-c="${esc(c.id)}">
+        <div class="khead"><div><b translate="no">${esc(c.name)}</b><div class="meta">${c.steps.map(s => `<span>${esc(s.tool === "convert" ? s.target.toUpperCase() : editor.title(s))}</span>`).join(" → ")}</div></div>
+        <div class="row"><label class="check"><input type="checkbox" data-magic ${c.magic ? "checked" : ""}> Cartella magica</label>
+        <button class="btn ghost small" data-cedit>Modifica</button><button class="btn danger small" data-cdel>Elimina</button></div></div></div>`).join("") : `<p class="note">Nessuna catena per ora.</p>`;
+  } catch (e) { $("#chainErr").textContent = e.message; }
+}
+function editChain(c) {
+  editing = c ? c.id : ""; $("#chainErr").textContent = "";
+  $("#cname").value = c ? c.name : ""; $("#cmagic").checked = !!c && c.magic; editor.set(c ? c.steps : []);
+  $("#chainTitle").textContent = c ? "Modifica la catena" : "Nuova catena"; $("#ccancel").classList.toggle("hidden", !c);
+  if (c) $("#cname").focus();
+}
+$("#ccancel").onclick = () => editChain(null);
+$("#chainForm").onsubmit = async e => {
+  e.preventDefault(); $("#chainErr").textContent = "";
+  const steps = editor.get(); if (!steps) return;
+  const body = {name: $("#cname").value, steps, magic: $("#cmagic").checked};
+  try { await (editing ? call("PUT", "admin/api/chains/" + editing, body) : call("POST", "admin/api/chains", body)); editChain(null); loadChains(); }
+  catch (err) { $("#chainErr").textContent = err.message; }
+};
+$("#chains").onclick = async e => {
+  const box = e.target.closest("[data-c]"); if (!box) return;
+  if (e.target.closest("[data-cedit]")) return editChain(CHAINS.find(c => c.id === box.dataset.c));
+  const del = e.target.closest("[data-cdel]"); if (!del) return;
+  if (del.dataset.confirm !== "1") { del.dataset.confirm = "1"; del.textContent = "Conferma eliminazione"; return; }
+  try { await call("DELETE", "admin/api/chains/" + box.dataset.c); if (editing === box.dataset.c) editChain(null); loadChains(); } catch (err) { $("#chainErr").textContent = err.message; }
+};
+$("#chains").onchange = async e => {
+  if (!e.target.matches("[data-magic]")) return;
+  try { await call("PUT", "admin/api/chains/" + e.target.closest("[data-c]").dataset.c, {magic: e.target.checked}); }
+  catch (err) { $("#chainErr").textContent = err.message; }
+  loadChains();
+};
 
 start().catch(e => { $("#disabled").classList.remove("hidden"); $("#disabled").querySelector("p").textContent = e.message; });
 </script>

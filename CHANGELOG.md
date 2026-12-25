@@ -3,7 +3,51 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.0.0] - 2026-12-26
+
+### Added
+- **Three PDF tools from the sister project Plico**: *redact* really removes words, personal data (email, phone, IBAN,
+  Italian tax code, card numbers) and areas drawn on the page; *sign* puts the image of a signature on the page;
+  *compare* shows the differences between two versions. They run in separate processes with a memory limit: a job that
+  uses too much memory ends with an error and does not stop the others.
+- **15 more PDF tools from Plico**: organize pages on their thumbnails, size and margins, several pages per sheet and
+  booklets, page numbers and watermark, annotations, forms, protect, unlock, metadata, repair, images to PDF (HEIC too),
+  scanner, extract images, Xournal++ and PDF/A. *Sign* also accepts a signature drawn by hand.
+- **Chains of tools**: several steps on the same file in one job, on the web page, in the API (`POST /api/pdf/chain`) and
+  saved with a name on `/admin`. The last step can convert the result to another format; other formats become PDF first.
+- **Magic folder in Nextcloud**: files put in the folder of a chain are processed by themselves, results and originals
+  in subfolders. It works for plain format conversions too.
+- **"PDF only" image**, tags `pdf`, `3.0-pdf` and `3.0.0-pdf`: less than half the size, without LibreOffice, Calibre, FFmpeg, Pandoc
+  and ImageMagick.
+- **Nextcloud app 1.2.0**: *PDF tools* submenu on PDFs (merge, compress, OCR, page numbers, rotate, password, hidden data, PDF/A,
+  repair and the saved chains). It takes the place of Plico's app. Errors follow the user's language.
+- **Moving from Plico**: its old API addresses, API keys and saved chains keep working for this version
+  (`PLICO_API=false` turns them off); see *Moving from Plico* in the documentation.
+- *Merge* accepts images and keeps the bookmarks; *split* every N pages; *compress* in greyscale; *OCR* straightens
+  crooked pages.
+- `POST /api/pdf/fields`: the fields of a PDF form.
+- `POST /api/pdf/info` and `POST /api/pdf/thumbs`: information and page thumbnails at once, outside the queue.
+- New kinds of options for the PDF tools: text, numbers, areas drawn on the page and a second file.
+- **Private files**: the results of redact, sign, protect, unlock and fill are deleted after the first download, or after one hour; their
+  options are never written to disk.
+
+### Fixed
+- Slightly damaged PDFs that qpdf can read with a warning no longer make merge, split, extract, remove and rotate fail.
+- PDF → JPG and PNG: huge pages (posters, technical drawings) no longer give an empty image; the resolution is lowered for those pages.
+- `/admin` on a phone: long menus in the saved chains no longer go past the screen.
+
+### Removed
+- `PLICO_URL`, the *More PDF tools in Plico* card and *Open in Plico*: those tools are here now. In `GET /api/formats`,
+  `plico_url` is gone and `edition` (`full` or `pdf`) is new.
+
+### Deprecated
+- Plico's old API addresses (`/api/merge`, `/api/compress`…): they answer with `Deprecation: true` and will be removed in 4.0.
+
+### Changed
+- The home page has two parts, *PDF tools* and *Convert*, and the PDF tools are in four groups.
+- *Compress*, low level: 220 DPI images, smaller than before.
+- The new PDF tools use their own copy of PyMuPDF 1.26.5: with 2.2 the words left on a
+  line after a redaction could move.
 
 ## [2.8.1] - 2026-12-25
 
@@ -264,7 +308,8 @@ All notable changes to this project are documented here. The format follows
 First public release: about 200 formats and more than 3,000 combinations with chained conversions, web page,
 JSON API, Nextcloud app "Converti in" and automatic PDFs for Nextcloud.
 
-[Unreleased]: https://github.com/EmaLau/universal-converter/compare/v2.8.1...HEAD
+[Unreleased]: https://github.com/EmaLau/universal-converter/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/EmaLau/universal-converter/compare/v2.8.1...v3.0.0
 [2.8.1]: https://github.com/EmaLau/universal-converter/compare/v2.8.0...v2.8.1
 [2.8.0]: https://github.com/EmaLau/universal-converter/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/EmaLau/universal-converter/compare/v2.6.3...v2.7.0
