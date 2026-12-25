@@ -123,7 +123,18 @@ Senza i programmi di conversione installati sul computer, la pagina e l'API funz
 
 ## Architetture
 
-L'immagine si basa su Debian 13 (trixie) e funziona sia su x86-64 (PC, NAS, server) sia su ARM64 (Mac con Apple Silicon, Raspberry Pi 4/5). L'immagine pronta su ghcr.io è solo x86-64: su ARM64 costruiscila con `docker compose up -d --build`.
+L'immagine si basa su Debian 13 (trixie) e funziona sia su x86-64 (PC, NAS, server) sia su ARM64 (Mac con Apple Silicon, Raspberry Pi 4/5). L'immagine pronta su ghcr.io contiene entrambe le versioni.
+
+## Immagine «solo PDF»
+
+Se ti servono solo gli strumenti PDF, usa il tag `pdf` (oppure `3.0-pdf`, `3.0.0-pdf`): circa 400 MB da scaricare invece di 1 GB, e 1,5 GB sul disco invece di 3,8. Non contiene LibreOffice, Calibre, FFmpeg, Pandoc e ImageMagick, quindi restano tutti gli strumenti PDF, le catene, l'OCR, le conversioni da PDF a Word, Excel, testo, HTML e immagini, e le immagini in PDF.
+
+```bash
+CONVERTER_TAG=pdf docker compose up -d                                   # con Compose (o CONVERTER_TAG=pdf in .env)
+docker build --build-arg EDITION=pdf -t universal-converter:pdf server/   # costruita da te
+```
+
+Le due immagini usano gli stessi dati: si può passare dall'una all'altra cambiando il tag.
 
 # Configurazione
 
@@ -142,7 +153,13 @@ Le impostazioni si scrivono in `.env`, nella cartella principale del progetto (p
 | `CONVERTER_ADMIN_PASSWORD` | vuoto | Password della pagina `/admin` per le [chiavi API](#chiavi-api). In alternativa si scrive nel file `/work/data/admin-password`. Senza password l'area admin resta disattivata. |
 | `API_REQUIRE_KEY` | `false` | Valore iniziale dell'interruttore *Chiave obbligatoria per le API*; poi conta quello salvato nella pagina `/admin`. |
 | `CONVERTER_ADMIN_LOGIN` | `true` | Valore iniziale dell'interruttore *Password per entrare in questa pagina*. |
-| `PLICO_URL` | *(vuota)* | Indirizzo di un'istanza di [Plico](https://github.com/EmaLau/plico) come la raggiunge il browser (`http://nas:30128`), oppure solo `:30128` per lo stesso host su un'altra porta. Se impostata, la pagina mostra la scheda *Altri strumenti PDF in Plico* e i risultati PDF hanno il pulsante *Apri in Plico* (in Plico servono `CONVERTER_URL` e `CONVERTER_API_KEY`). |
+| `PLICO_API` | `true` | I vecchi indirizzi API di Plico (vedi [Passare da Plico](#passare-da-plico)). `false` li spegne. |
+| `NEXTCLOUD_URL` | *(vuoto)* | Indirizzo di Nextcloud per la [cartella magica](#cartella-magica-in-nextcloud), come lo raggiunge il server. Vuoto = funzione spenta. |
+| `NEXTCLOUD_USER` | *(vuoto)* | Utente di Nextcloud che possiede la cartella. |
+| `NEXTCLOUD_PASSWORD_FILE` | `/work/data/nextcloud-password` | File con una **password per le app** (Nextcloud: Impostazioni → Sicurezza), non quella di accesso. In alternativa `NEXTCLOUD_PASSWORD`. |
+| `NEXTCLOUD_MAGIC_DIR` | `Convertitore` | Cartella che contiene le cartelle delle catene. |
+| `NEXTCLOUD_POLL_SECONDS` | `60` | Secondi tra un controllo e l'altro (almeno 15). |
+| `NEXTCLOUD_MAGIC_LANG` | `it` | Lingua delle sottocartelle: `it` (Fatti, Originali, Errori) o `en` (Done, Originals, Errors). |
 | `WEBHOOK_SECRET` | *(vuota)* | Firma i webhook: `X-Converter-Signature: sha256=<HMAC-SHA256 del corpo>`. |
 | `WEBHOOK_HOSTS` | *(vuota)* | Host ammessi in `callback_url`, separati da virgole (`n8n.lan, paperless`). Vuota = qualsiasi host. |
 | `METRICS` | `true` | `false` spegne `GET /metrics`. |
@@ -309,6 +326,36 @@ Intervalli di pagine: `5` è una pagina, `1-3` un intervallo, `8-` dalla pagina 
 
 Una scansione non ha testo da cercare: passala prima da OCR PDF, oppure disegna le zone. Se non viene trovato niente, il lavoro lo dice e il PDF contiene ancora tutto. Una scansione oscurata può diventare molto più grande dell'originale, perché le immagini delle pagine modificate vengono salvate di nuovo senza perdita: comprimila dopo.
 
+## Catene di operazioni
+
+**Più operazioni in fila** applica più strumenti allo stesso file, uno dopo l'altro, e restituisce solo il risultato finale: per esempio OCR, numeri di pagina e compressione. I passaggi si aggiungono, si spostano e si tolgono; al massimo sono 12. Lavora su un massimo di 50 file: con uno solo ricevi `nome-elaborato.pdf`, con più file uno ZIP.
+
+- I file che non sono PDF (Word, immagini…) vengono prima convertiti in PDF.
+- L'ultimo passaggio può essere **Converti il risultato**, per esempio in Word.
+- Strumenti ammessi: comprimi, OCR, numeri e filigrana, metadati, ruota, estrai, togli e riordina pagine, formato e margini, più pagine per foglio, oscura, sblocca, proteggi, PDF/A e ripara.
+
+Le catene che usi spesso si salvano con un nome nella pagina `/admin` (**Catene di operazioni**), poi si scelgono dalla pagina web, dall'API, dal menu di Nextcloud e dalla cartella magica. Ce ne sono tre già pronte: *Comprimi e numera*, *Archivio (OCR + PDF/A)* e *Pulisci prima di condividere*. Se una catena contiene una password, questa resta sul server nel file `chains.json`, leggibile solo dal servizio, e non torna mai al browser.
+
+## Cartella magica in Nextcloud
+
+Metti un file in una cartella di Nextcloud e dopo poco trovi il risultato lì accanto, da telefono o da computer, senza aprire questa pagina.
+
+1. In Nextcloud crea una **password per le app** (Impostazioni → Sicurezza) e scrivila nel file `/work/data/nextcloud-password`.
+2. Imposta `NEXTCLOUD_URL` e `NEXTCLOUD_USER` e riavvia.
+3. Nella pagina `/admin` accendi **Cartella magica** sulle catene che vuoi. Una catena con il solo passaggio *Converti il risultato* fa una semplice conversione di formato, per esempio da Word a PDF.
+
+Per ogni catena il servizio crea una cartella con il suo nome dentro `Convertitore`:
+
+```
+Convertitore/
+  Comprimi e numera/        ← qui metti i file
+    Fatti/                  risultati
+    Originali/              i file di partenza, dopo l'elaborazione
+    Errori/                 i file non riusciti, con il motivo in un .txt
+```
+
+Niente viene cancellato o sovrascritto: se un nome esiste già, il nuovo diventa `nome (2).pdf`. I file nascosti si ignorano, un file ancora in caricamento aspetta il giro successivo. La pagina `/admin` mostra quanti file sono stati elaborati e l'ultimo problema.
+
 # API
 
 L'API usa JSON ed è la stessa usata dalla pagina web e dall'app Nextcloud. La documentazione interattiva, dove si possono provare le chiamate, è in `/apidocs`.
@@ -321,11 +368,11 @@ Le chiavi si creano nella pagina `/admin`, sul modello di Gokapi. Per attivarla 
 
   | Permesso | Chiamate |
   |---|---|
-  | `formats` | `GET /api/formats`, `GET /api/plan/{src}/{dst}`, `GET /api/pdf` |
+  | `formats` | `GET /api/formats`, `GET /api/plan/{src}/{dst}`, `GET /api/pdf`, `GET /api/pdf/chains` |
   | `convert` | `POST /api/jobs`, `POST /api/pdf/{tool}` |
   | `jobs` | `GET /api/jobs/{id}`, `GET /api/jobs/{id}/download`, `POST /api/jobs/zip`, `DELETE /api/jobs/{id}` |
 
-  Un client completo, come l'app Nextcloud o Plico, ha bisogno di tutti e tre.
+  Un client completo, come l'app Nextcloud, ha bisogno di tutti e tre.
 - La chiave intera si vede **una sola volta**, quando la crei: sul server resta solo la sua impronta SHA-256. Nella pagina vedi l'inizio della chiave, quando è stata creata e l'ultimo uso; puoi cambiare i permessi o revocarla.
 - Gli script mandano la chiave nell'intestazione `apikey`. Il controllo avviene **prima** di ricevere il file: `401` se la chiave è sbagliata o revocata, `403` se manca il permesso.
 - La pagina web non ha bisogno della chiave: quando la apri riceve un cookie di sessione firmato.
@@ -350,6 +397,8 @@ curl -H "apikey: uconv_..." -F file=@relazione.docx -F target=pdf http://localho
 | `POST` | `/api/fetch` | Scarica un file da un indirizzo web, da convertire |
 | `POST` | `/api/jobs` | Crea un lavoro caricando un file |
 | `GET` | `/api/pdf` | Strumenti PDF disponibili e loro opzioni |
+| `GET` | `/api/pdf/chains` | Catene di operazioni salvate |
+| `POST` | `/api/pdf/chain` | Avvia una catena di operazioni |
 | `POST` | `/api/pdf/info` | Pagine, dimensione e metadati di un PDF, subito |
 | `POST` | `/api/pdf/thumbs` | Miniature delle pagine, subito |
 | `POST` | `/api/pdf/fields` | Campi di un modulo PDF, subito |
@@ -361,7 +410,7 @@ curl -H "apikey: uconv_..." -F file=@relazione.docx -F target=pdf http://localho
 | `DELETE` | `/api/jobs/{id}` | Cancella subito un lavoro e i suoi file |
 | `GET` | `/docs` | Questa documentazione (`?lang=it` o `?lang=en`) |
 | `GET` | `/apidocs` | Documentazione interattiva dell'API |
-| `GET` | `/admin` | Chiavi API |
+| `GET` | `/admin` | Chiavi API e catene |
 
 ## `GET /healthz`
 
@@ -381,7 +430,7 @@ Usato anche dall'healthcheck di Docker. Non richiede mai la chiave. `programs` d
   "tools": ["Calibre", "FFmpeg", "ImageMagick", "LibreOffice", "..."],
   "retain_hours": 6.0,
   "max_upload_bytes": 21474836480,
-  "plico_url": "",
+  "edition": "full",
   "previews": true,
   "url_import": true,
   "same": ["jpg", "png", "mp3", "mp4", "..."],
@@ -602,6 +651,21 @@ curl -s -F files=@bozza.pdf -F numbers=true -F watermark=BOZZA http://localhost:
 
 Gli strumenti con `"sensitive": true` in `GET /api/pdf` (`redact`, `sign`, `protect`, `unlock` e `fill`) hanno `"once": true` nello stato del lavoro: il primo download cancella il lavoro e le chiamate successive rispondono `404`.
 
+## `POST /api/pdf/chain` e `GET /api/pdf/chains`
+
+Più operazioni in fila con un lavoro solo (vedi [Catene di operazioni](#catene-di-operazioni)). Oltre a `files` (da 1 a 50) vuole **uno** di questi campi:
+
+- `chain`: id o nome di una catena salvata, presa da `GET /api/pdf/chains`;
+- `steps`: i passaggi in JSON, da 1 a 12. Ogni passaggio ha `tool` e `options`, con gli stessi nomi e valori di `POST /api/pdf/{tool}`. L'ultimo può essere una conversione: `{"tool": "convert", "target": "docx"}`.
+
+```bash
+curl -s -F files=@scansione.pdf -F chain="Comprimi e numera" http://localhost:8080/api/pdf/chain
+curl -s -F files=@relazione.docx -F 'steps=[{"tool": "stamp", "options": {"watermark": "BOZZA"}}, {"tool": "compress", "options": {"level": "high"}}]' \
+  http://localhost:8080/api/pdf/chain
+```
+
+Un passaggio sbagliato viene rifiutato subito con `400`, prima di creare il lavoro. Se tra i passaggi ce n'è uno riservato (`redact`, `protect`, `unlock`), è riservato tutto il lavoro (`"once": true`). Le password delle catene salvate non vengono mai restituite: al loro posto c'è `•••`.
+
 ## `POST /api/pdf/info`, `POST /api/pdf/thumbs` e `POST /api/pdf/fields`
 
 Rispondono subito, senza creare un lavoro e senza aspettare la coda; il file viene cancellato appena la risposta è pronta. Tutti ricevono il PDF nel campo `file`.
@@ -704,7 +768,7 @@ Tecnicamente si potrebbe trasformare un foglio Excel in MP3 (Excel → PDF → i
 
 # Integrazione con Nextcloud
 
-L'app `nextcloud-app/` (id `universal_converter`, Nextcloud 30-36) aggiunge al menu di ogni file il sottomenu **Converti in…**, con i formati possibili per quel file. Funziona anche su più file selezionati insieme: in quel caso mostra solo i formati comuni a tutti.
+L'app `nextcloud-app/` (id `universal_converter`, Nextcloud 30-36) aggiunge al menu di ogni file il sottomenu **Converti in…**, con i formati possibili per quel file, e al menu dei PDF il sottomenu **Strumenti PDF**: unisci, comprimi, rendi ricercabile (OCR), numera le pagine, ruota, proteggi con password, togli la password, togli i dati nascosti, PDF/A, ripara e le [catene](#catene-di-operazioni) salvate sul server. Funziona anche su più file selezionati insieme: in quel caso mostra solo i formati comuni a tutti.
 
 ## Installazione
 
@@ -741,7 +805,9 @@ Finché `converter_url` non è impostato, l'app non mostra nessuna voce. Gli ind
 
 Il salvataggio lo fa chi arriva prima: il browser oppure un **lavoro in background di Nextcloud**. Così il file arriva anche se l'utente chiude la pagina. Serve il cron di Nextcloud attivo (Impostazioni → Amministrazione → Impostazioni di base → Cron).
 
-L'elenco dei formati viene chiesto al convertitore e tenuto in cache per un'ora; se il convertitore non risponde, l'app riprova dopo un minuto. Dopo aver aggiunto formati al server, per vederli subito svuota la cache o aspetta un'ora.
+Gli strumenti PDF funzionano allo stesso modo, un lavoro per ogni file scelto; **Unisci** li manda tutti insieme, nell'ordine della selezione. Le password si scrivono in una finestra della pagina e non vengono conservate.
+
+L'elenco dei formati viene chiesto al convertitore e tenuto in cache per un'ora (quello degli strumenti PDF e delle catene per 5 minuti); se il convertitore non risponde, l'app riprova dopo un minuto. Dopo aver aggiunto formati al server, per vederli subito svuota la cache o aspetta un'ora.
 
 ## Aggiornare dalla vecchia app `convertitore`
 
@@ -839,6 +905,21 @@ Poi in cron di root:
 
 Per far riconvertire un file basta cancellare la sua voce da `state.json`, oppure modificare il file.
 
+# Passare da Plico
+
+Dalla 3.0 il convertitore contiene tutto quello che faceva [Plico](https://github.com/EmaLau/plico): strumenti PDF, catene, cartella magica e menu di Nextcloud. Un servizio solo al posto di due.
+
+1. **Copia i dati.** Metti `apikeys.json` e `chains.json` di Plico (nella sua cartella `/work/data`) nella cartella `/work/data/plico` del convertitore, poi riavvia. Chiavi e catene vengono importate una volta sola e i file diventano `*.imported`; le chiavi e le catene che avevi già non cambiano. Fai prima una copia di entrambe le cartelle.
+2. **Aggiorna gli indirizzi.** Gli script continuano a funzionare cambiando solo l'indirizzo del server: i vecchi percorsi (`/api/merge`, `/api/compress`, `/api/chain`…) rispondono ancora subito con il file, con le chiavi `plico_…` e i permessi che avevano. Ogni risposta ha l'intestazione `Deprecation: true`: questi indirizzi **verranno tolti nella 4.0**. Per i nuovi serve una chiave nuova (vedi [`POST /api/pdf/{tool}`](#post-apipdftool)).
+3. **Cartella magica.** Imposta le variabili `NEXTCLOUD_*` come in Plico e `NEXTCLOUD_MAGIC_DIR` con la cartella che usavi già. Spegnila in Plico prima di accenderla qui, altrimenti lavorano tutti e due gli stessi file.
+4. **Nextcloud.** Aggiorna l'app `universal_converter` alla 1.2 e disattiva `strumentipdf`: il menu «Strumenti PDF» è lo stesso.
+
+Che cosa cambia:
+
+- Un PDF con pagine enormi diventa un'immagine di al massimo 100 megapixel per pagina (in Plico 50, con `MAX_PAGE_MPX`); la nota del lavoro lo dice.
+- I limiti `MAX_UPLOAD_MB` e `MAX_OUTPUT_MB` di Plico sono qui `MAX_UPLOAD_GB` e `MAX_OUTPUT_GB`.
+- Non ci sono più `hf_size` (dimensione di intestazione e piè di pagina), `creator` e `producer` nei metadati, l'intestazione `X-Repair-Method` e l'indirizzo `/api/converter-result`, che serviva solo a collegare i due servizi.
+
 # Sicurezza e privacy
 
 - **Tutto in locale.** I file vengono elaborati sul server e non vengono mai inviati a servizi esterni. Il container non ha bisogno di Internet per funzionare.
@@ -920,6 +1001,9 @@ server/
     webpage.py      pagina web -> articolo pulito con le immagini incorporate
     transcribe.py   trascrizione con un servizio Whisper compatibile con OpenAI
     pdftools.py     strumenti PDF (unire, dividere, ruotare, comprimere, OCR...) e loro opzioni
+    chains.py       catene di operazioni, salvate o scritte al momento
+    magic.py        cartella magica in Nextcloud (WebDAV)
+    plico.py        vecchi indirizzi API di Plico e importazione dei suoi dati
     pdfops.py       le operazioni sui PDF fatte in Python, informazioni e miniature, in un processo separato con limite di memoria
     entrypoint.sh   prepara le cartelle di lavoro e avvia il server
     static/         pagina web (un solo file HTML, senza dipendenze esterne)

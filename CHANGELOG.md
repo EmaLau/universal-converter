@@ -13,6 +13,16 @@ All notable changes to this project are documented here. The format follows
 - **15 more PDF tools from Plico**: organize pages on their thumbnails, size and margins, several pages per sheet and
   booklets, page numbers and watermark, annotations, forms, protect, unlock, metadata, repair, images to PDF (HEIC too),
   scanner, extract images, Xournal++ and PDF/A. *Sign* also accepts a signature drawn by hand.
+- **Chains of tools**: several steps on the same file in one job, on the web page, in the API (`POST /api/pdf/chain`) and
+  saved with a name on `/admin`. The last step can convert the result to another format; other formats become PDF first.
+- **Magic folder in Nextcloud**: files put in the folder of a chain are processed by themselves, results and originals
+  in subfolders. It works for plain format conversions too.
+- **"PDF only" image**, tags `pdf`, `3.0-pdf` and `3.0.0-pdf`: less than half the size, without LibreOffice, Calibre, FFmpeg, Pandoc
+  and ImageMagick.
+- **Nextcloud app 1.2.0**: *PDF tools* submenu on PDFs (merge, compress, OCR, page numbers, rotate, password, hidden data, PDF/A,
+  repair and the saved chains). It takes the place of Plico's app. Errors follow the user's language.
+- **Moving from Plico**: its old API addresses, API keys and saved chains keep working for this version
+  (`PLICO_API=false` turns them off); see *Moving from Plico* in the documentation.
 - *Merge* accepts images and keeps the bookmarks; *split* every N pages; *compress* in greyscale; *OCR* straightens
   crooked pages.
 - `POST /api/pdf/fields`: the fields of a PDF form.
@@ -23,6 +33,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 - Slightly damaged PDFs that qpdf can read with a warning no longer make merge, split, extract, remove and rotate fail.
+- PDF → JPG and PNG: huge pages (posters, technical drawings) no longer give an empty image; the resolution is lowered for those pages.
+
+### Removed
+- `PLICO_URL`, the *More PDF tools in Plico* card and *Open in Plico*: those tools are here now. In `GET /api/formats`,
+  `plico_url` is gone and `edition` (`full` or `pdf`) is new.
+
+### Deprecated
+- Plico's old API addresses (`/api/merge`, `/api/compress`…): they answer with `Deprecation: true` and will be removed in 4.0.
 
 ### Changed
 - The home page has two parts, *PDF tools* and *Convert*, and the PDF tools are in four groups.

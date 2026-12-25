@@ -25,6 +25,10 @@
 |---|---|---|
 | ![Four files converted to PDF, WEBP and XLSX](docs/screenshot-convert.png) | ![Merge PDF with the order arrows](docs/screenshot-pdf-merge.png) | ![The Convert to submenu in Nextcloud Files](docs/screenshot-nextcloud.png) |
 
+| Chains of tools | Nextcloud: right click → PDF tools |
+|---|---|
+| ![OCR, compress and convert in one go](docs/screenshot-chain.png) | ![The PDF tools submenu in Nextcloud Files](docs/screenshot-nextcloud-pdf.png) |
+
 ## Features
 
 - **Web page** with ready-made tools ("Word to PDF", "HEIC to JPG", "JSON to Excel"…), drag and drop, and batch conversion of several files at once.
@@ -33,12 +37,13 @@
 - **Beyond plain formats**: PDF slides to editable **PowerPoint**, PDF to Word *identical to the original*, **PDF tables** to Excel/CSV, **web pages** as clean articles with their images (PDF, Word, Markdown), **audio and video transcription** to text or subtitles with an optional local Whisper service, and **batch conversion** of whole archives and folders.
 - **Better results by themselves**: automatic OCR of scans, free substitutes for commercial fonts (Gill Sans, Century Gothic, Garamond…) plus a folder for your own, a page-count check after PDF → Word, subtitles extracted from or added to videos, one CSV per sheet, email (EML, MSG) to PDF, Graphviz diagrams.
 - **PDF tools**: merge several PDFs in the chosen order, split by page or range, extract or remove pages, rotate, compress, and **OCR** scans to make them searchable (Tesseract, Italian and English included); **redact** words, personal data and areas for real, add your **signature**, **compare** two versions; plus page order, passwords, numbers and watermark, annotations, forms, scanner, PDF/A and repair: **25 tools** in all.
+- **Chains of tools**: OCR, page numbers and compression in one go; save them with a name and use them from the web page, the API and Nextcloud. With the **magic folder**, files put in a Nextcloud folder are processed by themselves.
 - **Chained conversions**: when no single program can do a conversion, the server finds the shortest path. Markdown → PDF becomes Pandoc + LibreOffice, JSON → Excel becomes JSON → CSV → XLSX.
 - **Fast where possible**: videos with compatible codecs are copied without re-encoding, in a few seconds.
 - **JSON API** for scripts and other applications, with **API keys** (per-function permissions, revocable, managed on the `/admin` page) and interactive docs at `/apidocs`.
-- **Nextcloud app** (optional): right-click a file → **Converti in ▸ format** ("Convert to"), and the result appears next to the original.
+- **Nextcloud app** (optional): right-click a file → **Convert to… ▸ format**, or a PDF → **PDF tools ▸ …** (merge, compress, OCR, password, your chains), and the result appears next to the original.
 - **Automatic PDFs** (optional) next to Xournal++ notes and Office documents in Nextcloud.
-- **Integrations**: webhooks when a job ends (signed with HMAC), limits per API key (concurrent jobs, MB per day), Prometheus metrics at `/metrics`, and the sister project [Plico](https://github.com/EmaLau/plico) for advanced PDF tools: *Open in Plico* on every PDF result.
+- **Integrations**: webhooks when a job ends (signed with HMAC), limits per API key (concurrent jobs, MB per day), Prometheus metrics at `/metrics`, and the old API addresses of [Plico](https://github.com/EmaLau/plico), the PDF project that is now part of this one ([how to move](server/docs/documentation.md#moving-from-plico)).
 - **Robust**: a queue with a limit on concurrent conversions, timeouts, a size limit on generated files, automatic cleanup, and a malformed-file test that runs on every image.
 
 | Category | Some formats |
@@ -65,6 +70,8 @@ docker compose up -d
 Open <http://localhost:8080>. The built-in documentation, in English and Italian, is at <http://localhost:8080/docs> (also [here](server/docs/documentation.md)).
 
 To build the image yourself instead (other architectures, or a different user ID with `CONVERTER_UID`/`CONVERTER_GID`), run `docker compose up -d --build`. The first build downloads LibreOffice, FFmpeg, Calibre and the other programs, so it takes a few minutes.
+
+**Only need the PDF tools?** The `pdf` tag is less than half the size (no LibreOffice, Calibre and FFmpeg): `CONVERTER_TAG=pdf docker compose up -d`.
 
 Without cloning, a single command is enough: `docker run -d -p 127.0.0.1:8080:8080 -v converter-work:/work ghcr.io/emalau/universal-converter:latest`.
 

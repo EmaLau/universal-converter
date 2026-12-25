@@ -34,7 +34,7 @@ a{color:var(--sel)}
 main{max-width:920px;margin:0 auto;padding:36px 16px 64px}
 header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:28px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:var(--text);text-decoration:none}
-.links{display:flex;gap:14px;align-items:center;font-size:14px}
+.links{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:14px}
 h1{font-size:clamp(24px,4vw,34px);line-height:1.1;margin:0 0 8px;letter-spacing:-.015em}
 .lead{color:var(--muted);margin:0 0 22px;max-width:680px}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-top:16px}
@@ -52,7 +52,8 @@ input[type=text],input[type=password]{font:inherit;color:var(--text);background:
 .btn.danger{background:transparent;color:var(--err);border:1px solid var(--line)}
 .row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .row > label.f{flex:1;min-width:200px}
-.err{color:var(--err);font-size:14px;min-height:1.4em;margin-top:8px}
+.err{color:var(--err);font-size:14px;margin-top:10px} .err:empty{display:none}
+form .row:has(> .btn){margin-top:14px;align-items:center} .khead .row{align-items:center} #chainForm{border-top:1px solid var(--line);padding-top:18px;margin-top:4px} #chainForm > .switch{margin-top:12px}
 .note{font-size:13.5px;color:var(--muted)}
 .newkey{border:1px solid color-mix(in srgb,var(--ok) 45%,var(--line));background:color-mix(in srgb,var(--ok) 8%,var(--surface))}
 code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}

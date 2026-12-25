@@ -7,9 +7,11 @@ services:
       args:
         UID: ${CONVERTER_UID:-1000}
         GID: ${CONVERTER_GID:-1000}
+        EDITION: ${CONVERTER_EDITION:-full}
     # immagine pronta: docker compose pull && docker compose up -d
     # oppure costruita qui: docker compose up -d --build
-    image: ghcr.io/emalau/universal-converter:latest
+    # CONVERTER_TAG=pdf: immagine piccola con i soli strumenti PDF (senza LibreOffice, Calibre e FFmpeg)
+    image: ghcr.io/emalau/universal-converter:${CONVERTER_TAG:-latest}
     container_name: universal-converter
     restart: unless-stopped
     ports:
@@ -25,7 +27,15 @@ services:
       CONVERTER_ADMIN_PASSWORD: ${CONVERTER_ADMIN_PASSWORD:-}
       CONVERTER_ADMIN_LOGIN: ${CONVERTER_ADMIN_LOGIN:-true}
       API_REQUIRE_KEY: ${API_REQUIRE_KEY:-false}
-      PLICO_URL: ${PLICO_URL:-}
+      # vecchi indirizzi API di Plico (/api/merge, /api/compress...), per chi arriva da lì
+      PLICO_API: ${PLICO_API:-true}
+      # cartella magica in Nextcloud: i file messi nella cartella di una catena vengono elaborati da soli
+      NEXTCLOUD_URL: ${NEXTCLOUD_URL:-}
+      NEXTCLOUD_USER: ${NEXTCLOUD_USER:-}
+      NEXTCLOUD_PASSWORD_FILE: ${NEXTCLOUD_PASSWORD_FILE:-/work/data/nextcloud-password}
+      NEXTCLOUD_MAGIC_DIR: ${NEXTCLOUD_MAGIC_DIR:-Convertitore}
+      NEXTCLOUD_POLL_SECONDS: ${NEXTCLOUD_POLL_SECONDS:-60}
+      NEXTCLOUD_MAGIC_LANG: ${NEXTCLOUD_MAGIC_LANG:-it}
       WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
       WEBHOOK_HOSTS: ${WEBHOOK_HOSTS:-}
       METRICS: ${METRICS:-true}

@@ -127,7 +127,18 @@ Without the conversion programs installed on your computer, the page and the API
 
 ## Architectures
 
-The image is based on Debian 13 (trixie) and runs on both x86-64 (PCs, NAS, servers) and ARM64 (Apple Silicon Macs, Raspberry Pi 4/5). The ready-made image on ghcr.io is x86-64 only: on ARM64 build it with `docker compose up -d --build`.
+The image is based on Debian 13 (trixie) and runs on both x86-64 (PCs, NAS, servers) and ARM64 (Apple Silicon Macs, Raspberry Pi 4/5). The ready-made image on ghcr.io contains both versions.
+
+## The "PDF only" image
+
+If you only need the PDF tools, use the `pdf` tag (or `3.0-pdf`, `3.0.0-pdf`): about 400 MB to download instead of 1 GB, and 1.5 GB on disk instead of 3.8. It does not contain LibreOffice, Calibre, FFmpeg, Pandoc and ImageMagick; you keep all the PDF tools, chains, OCR, the conversions from PDF to Word, Excel, text, HTML and images, and images to PDF.
+
+```bash
+CONVERTER_TAG=pdf docker compose up -d                                   # with Compose (or CONVERTER_TAG=pdf in .env)
+docker build --build-arg EDITION=pdf -t universal-converter:pdf server/   # built by you
+```
+
+The two images use the same data: switch from one to the other by changing the tag.
 
 # Configuration
 
@@ -145,7 +156,13 @@ Settings go in `.env`, in the project's root folder (start from `.env.example`).
 | `DISABLED_CONVERSIONS` | empty | Conversions to hide, comma-separated. Example: `heic>avif,pdf>epub`. |
 | `CONVERTER_ADMIN_PASSWORD` | empty | Password for the `/admin` page that manages [API keys](#api-keys). It can also be written in `/work/data/admin-password`. Without a password the admin area stays disabled. |
 | `API_REQUIRE_KEY` | `false` | Initial value of the *Key required for the API* switch; afterwards the value saved on the `/admin` page wins. |
-| `PLICO_URL` | *(empty)* | Address of a [Plico](https://github.com/EmaLau/plico) instance, as the browser reaches it (`http://nas:30128`), or just `:30128` for the same host on another port. When set, the web page shows a *More PDF tools in Plico* card, and PDF results get an *Open in Plico* button (Plico needs `CONVERTER_URL` and `CONVERTER_API_KEY`). |
+| `PLICO_API` | `true` | Plico's old API addresses (see [Moving from Plico](#moving-from-plico)). `false` turns them off. |
+| `NEXTCLOUD_URL` | *(empty)* | Address of Nextcloud for the [magic folder](#magic-folder-in-nextcloud), as the server reaches it. Empty = feature off. |
+| `NEXTCLOUD_USER` | *(empty)* | Nextcloud user who owns the folder. |
+| `NEXTCLOUD_PASSWORD_FILE` | `/work/data/nextcloud-password` | File with an **app password** (Nextcloud: Settings → Security), not the login one. `NEXTCLOUD_PASSWORD` works too. |
+| `NEXTCLOUD_MAGIC_DIR` | `Convertitore` | Folder that holds the folders of the chains. |
+| `NEXTCLOUD_POLL_SECONDS` | `60` | Seconds between checks (at least 15). |
+| `NEXTCLOUD_MAGIC_LANG` | `it` | Language of the subfolders: `it` (Fatti, Originali, Errori) or `en` (Done, Originals, Errors). |
 | `WEBHOOK_SECRET` | *(empty)* | Signs the webhooks: `X-Converter-Signature: sha256=<HMAC-SHA256 of the body>`. |
 | `WEBHOOK_HOSTS` | *(empty)* | Hosts allowed in `callback_url`, comma-separated (`n8n.lan, paperless`). Empty = any host. |
 | `METRICS` | `true` | `false` turns off `GET /metrics`. |
@@ -313,6 +330,36 @@ Page ranges: `5` is one page, `1-3` a range, `8-` from page 8 to the end, separa
 
 A scan has no text to search: run OCR PDF first, or draw the areas. If nothing is found, the job says so and the PDF still contains everything. A redacted scan can be much larger than the original, because the images of the changed pages are saved again without loss: compress it afterwards.
 
+## Chains of tools
+
+**Several steps in a row** applies several tools to the same file, one after the other, and returns only the final result: for example OCR, page numbers and compression. Steps can be added, moved and removed, up to 12. It takes up to 50 files: with one you get `name-processed.pdf`, with several a ZIP.
+
+- Files that are not PDFs (Word, images…) are converted to PDF first.
+- The last step can be **Convert the result**, for example to Word.
+- Tools allowed: compress, OCR, numbers and watermark, metadata, rotate, extract, remove and organize pages, size and margins, several pages per sheet, redact, unlock, protect, PDF/A and repair.
+
+Chains you use often are saved with a name on the `/admin` page (**Chains of steps**), then picked from the web page, the API, the Nextcloud menu and the magic folder. Three are ready: *Compress and number*, one for archiving (OCR + PDF/A) and one that cleans a file before sharing it. A password in a chain stays on the server in `chains.json`, readable only by the service, and never goes back to the browser.
+
+## Magic folder in Nextcloud
+
+Put a file in a Nextcloud folder and shortly after the result is next to it, from a phone or a computer, without opening this page.
+
+1. In Nextcloud create an **app password** (Settings → Security) and write it in the file `/work/data/nextcloud-password`.
+2. Set `NEXTCLOUD_URL` and `NEXTCLOUD_USER` and restart.
+3. On the `/admin` page turn on **Magic folder** for the chains you want. A chain with the single step *Convert the result* is a plain format conversion, for example Word to PDF.
+
+For each chain the service creates a folder with its name inside `Convertitore` (`NEXTCLOUD_MAGIC_DIR`). With `NEXTCLOUD_MAGIC_LANG=en`:
+
+```
+Convertitore/
+  Compress and number/      ← put the files here
+    Done/                   results
+    Originals/              the source files, after processing
+    Errors/                 the files that failed, with the reason in a .txt
+```
+
+Nothing is deleted or overwritten: if a name is taken, the new file becomes `name (2).pdf`. Hidden files are ignored, and a file still being uploaded waits for the next round. The `/admin` page shows how many files were processed and the last problem.
+
 # API
 
 The API uses JSON and is the same one used by the web page and the Nextcloud app. Interactive documentation, where calls can be tried out, is at `/apidocs`.
@@ -325,11 +372,11 @@ Keys are created on the `/admin` page, modelled on Gokapi. To enable it set `CON
 
   | Permission | Calls |
   |---|---|
-  | `formats` | `GET /api/formats`, `GET /api/plan/{src}/{dst}`, `GET /api/pdf` |
+  | `formats` | `GET /api/formats`, `GET /api/plan/{src}/{dst}`, `GET /api/pdf`, `GET /api/pdf/chains` |
   | `convert` | `POST /api/jobs`, `POST /api/pdf/{tool}` |
   | `jobs` | `GET /api/jobs/{id}`, `GET /api/jobs/{id}/download`, `POST /api/jobs/zip`, `DELETE /api/jobs/{id}` |
 
-  A full client, such as the Nextcloud app or Plico, needs all three.
+  A full client, such as the Nextcloud app, needs all three.
 - The full key is shown **only once**, when it is created: the server keeps only its SHA-256 fingerprint. The page shows the start of the key, when it was created and when it was last used; permissions can be changed and keys revoked.
 - Scripts send the key in the `apikey` header. It is checked **before** the file is received: `401` for a wrong or revoked key, `403` for a missing permission.
 - The web page needs no key: opening it gives a signed session cookie.
@@ -354,6 +401,8 @@ curl -H "apikey: uconv_..." -F file=@report.docx -F target=pdf http://localhost:
 | `POST` | `/api/fetch` | Download a file from a web address, to convert it |
 | `POST` | `/api/jobs` | Create a job by uploading a file |
 | `GET` | `/api/pdf` | Available PDF tools and their options |
+| `GET` | `/api/pdf/chains` | Saved chains of tools |
+| `POST` | `/api/pdf/chain` | Starts a chain of tools |
 | `POST` | `/api/pdf/info` | Pages, size and metadata of a PDF, at once |
 | `POST` | `/api/pdf/thumbs` | Thumbnails of the pages, at once |
 | `POST` | `/api/pdf/fields` | Fields of a PDF form, at once |
@@ -385,7 +434,7 @@ Also used by the Docker healthcheck. It never requires a key. `programs` tells w
   "tools": ["Calibre", "FFmpeg", "ImageMagick", "LibreOffice", "..."],
   "retain_hours": 6.0,
   "max_upload_bytes": 21474836480,
-  "plico_url": "",
+  "edition": "full",
   "previews": true,
   "url_import": true,
   "same": ["jpg", "png", "mp3", "mp4", "..."],
@@ -608,6 +657,21 @@ curl -s -F files=@draft.pdf -F numbers=true -F watermark=DRAFT http://localhost:
 
 Tools with `"sensitive": true` in `GET /api/pdf` (`redact`, `sign`, `protect`, `unlock` and `fill`) have `"once": true` in the job status: the first download deletes the job, and later calls return `404`.
 
+## `POST /api/pdf/chain` and `GET /api/pdf/chains`
+
+Several tools one after the other in a single job (see [Chains of tools](#chains-of-tools)). Besides `files` (1 to 50) it takes **one** of these fields:
+
+- `chain`: id or name of a saved chain, from `GET /api/pdf/chains`;
+- `steps`: the steps in JSON, 1 to 12. Each step has `tool` and `options`, with the same names and values as `POST /api/pdf/{tool}`. The last one can be a conversion: `{"tool": "convert", "target": "docx"}`.
+
+```bash
+curl -s -F files=@scan.pdf -F chain="Compress and number" http://localhost:8080/api/pdf/chain
+curl -s -F files=@report.docx -F 'steps=[{"tool": "stamp", "options": {"watermark": "DRAFT"}}, {"tool": "compress", "options": {"level": "high"}}]' \
+  http://localhost:8080/api/pdf/chain
+```
+
+A wrong step is rejected at once with `400`, before the job is created. If one of the steps is private (`redact`, `protect`, `unlock`), the whole job is private (`"once": true`). The passwords of saved chains are never returned: `•••` takes their place.
+
 ## `POST /api/pdf/info`, `POST /api/pdf/thumbs` and `POST /api/pdf/fields`
 
 They answer at once, without a job and without waiting in the queue; the file is deleted as soon as the answer is ready. Both take the PDF in the `file` field.
@@ -710,7 +774,7 @@ Technically you could turn an Excel sheet into an MP3 (Excel → PDF → image �
 
 # Nextcloud integration
 
-The `nextcloud-app/` app (id `universal_converter`, Nextcloud 30-36) adds a **Converti in…** ("Convert to…") submenu to every file's menu, listing the formats possible for that file. It also works on several selected files: in that case it shows only the formats common to all of them.
+The `nextcloud-app/` app (id `universal_converter`, Nextcloud 30-36) adds a **Converti in…** ("Convert to…") submenu to every file's menu, listing the formats possible for that file, and a **PDF tools** submenu to the menu of PDFs: merge, compress, make searchable (OCR), number the pages, rotate, protect with a password, remove the password, remove hidden data, PDF/A, repair, and the [chains](#chains-of-tools) saved on the server. It also works on several selected files: in that case it shows only the formats common to all of them.
 
 ## Installation
 
@@ -747,7 +811,9 @@ Until `converter_url` is set, the app shows no menu entry. Private addresses (19
 
 Whoever gets there first does the saving: the browser or a **Nextcloud background job**. So the file arrives even if the user closes the page. Nextcloud's cron must be active (Settings → Administration → Basic settings → Background jobs → Cron).
 
-The list of formats is requested from the converter and cached for one hour; if the converter does not answer, the app retries after one minute. After adding formats to the server, clear the cache or wait an hour to see them.
+The PDF tools work the same way, one job per selected file; **Merge** sends them all together, in the order of the selection. Passwords are typed in a dialog of the page and are not stored.
+
+The list of formats is requested from the converter and cached for one hour (5 minutes for the PDF tools and the chains); if the converter does not answer, the app retries after one minute. After adding formats to the server, clear the cache or wait an hour to see them.
 
 ## Upgrading from the old `convertitore` app
 
@@ -845,6 +911,21 @@ Then in root's crontab:
 
 To have a file converted again, delete its entry from `state.json`, or modify the file.
 
+# Moving from Plico
+
+Since 3.0 the converter includes everything [Plico](https://github.com/EmaLau/plico) did: PDF tools, chains, magic folder and Nextcloud menu. One service instead of two.
+
+1. **Copy the data.** Put Plico's `apikeys.json` and `chains.json` (in its `/work/data` folder) in the converter's `/work/data/plico` folder, then restart. Keys and chains are imported once and the files become `*.imported`; the keys and chains you already had do not change. Make a copy of both folders first.
+2. **Update the addresses.** Scripts keep working after changing only the server address: the old paths (`/api/merge`, `/api/compress`, `/api/chain`…) still answer at once with the file, with the `plico_…` keys and the permissions they had. Every answer has the header `Deprecation: true`: these addresses **will be removed in 4.0**. The new ones need a new key (see [`POST /api/pdf/{tool}`](#post-apipdftool)).
+3. **Magic folder.** Set the `NEXTCLOUD_*` variables as in Plico, and `NEXTCLOUD_MAGIC_DIR` to the folder you already used. Turn it off in Plico before turning it on here, otherwise both work on the same files.
+4. **Nextcloud.** Update the `universal_converter` app to 1.2 and disable `strumentipdf`: the *PDF tools* menu is the same.
+
+What changes:
+
+- A PDF with huge pages becomes an image of at most 100 megapixels per page (50 in Plico, with `MAX_PAGE_MPX`); the job note says so.
+- Plico's `MAX_UPLOAD_MB` and `MAX_OUTPUT_MB` limits are `MAX_UPLOAD_GB` and `MAX_OUTPUT_GB` here.
+- Gone: `hf_size` (size of header and footer), `creator` and `producer` in the metadata, the `X-Repair-Method` header, and the `/api/converter-result` address, which only linked the two services.
+
 # Security and privacy
 
 - **Everything stays local.** Files are processed on the server and never sent to external services. The container does not need the Internet to work.
@@ -926,6 +1007,9 @@ server/
     webpage.py      web page -> clean article with embedded images
     transcribe.py   transcription with an OpenAI-compatible Whisper service
     pdftools.py     PDF tools (merge, split, rotate, compress, OCR...) and their options
+    chains.py       chains of tools, saved or written on the spot
+    magic.py        magic folder in Nextcloud (WebDAV)
+    plico.py        Plico's old API addresses and the import of its data
     pdfops.py       the PDF operations written in Python, information and thumbnails, run in a separate process with a memory limit
     entrypoint.sh   prepares the working folders and starts the server
     static/         web page (a single HTML file, no external dependencies)

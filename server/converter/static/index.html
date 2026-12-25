@@ -207,7 +207,7 @@ a.tool{text-decoration:none} .tool .va{font-size:.8125rem;opacity:.7}
 @media (max-width:560px){ .field:has(>input[type=file]){flex-wrap:wrap} .field:has(>input[type=file])>span:first-child{flex-basis:100%} .mini{grid-template-columns:repeat(2,minmax(0,1fr))} .mini li:not(.sub){padding:8px 2px} .mini .th{width:110px;height:120px} .mini img{max-width:110px;max-height:120px} .mini .ibtn{width:36px} }
 @media (min-width:1000px){ .tools.quattro{grid-template-columns:repeat(4,1fr)} }
 .steps{list-style:none;margin:0;padding:0;counter-reset:st} .step{border-top:1px solid var(--line);padding:8px 0;counter-increment:st} .step .field{border-top:0;min-height:52px;padding:4px 0 4px 34px}
-.stephead{display:flex;align-items:center;gap:2px} .stephead b{flex:1;min-width:0} .stephead b::before{content:counter(st);display:inline-grid;place-items:center;width:24px;height:24px;margin-right:10px;border-radius:50%;background:var(--soft);font-size:.8125rem}
+.stephead{display:flex;align-items:center;gap:2px} .stephead b{flex:1;min-width:0;display:flex;align-items:center} .stephead b::before{content:counter(st);flex:none;display:inline-grid;place-items:center;width:24px;height:24px;margin-right:10px;border-radius:50%;background:var(--soft);font-size:.8125rem}
 .stepbtn{font-size:1.0625rem} .stepadd{border-top:1px solid var(--line);padding:12px 0} .stepadd .pop{width:100%} .stepadd .pop select{width:100%;max-width:none} .chainsteps{margin:0;padding:0 0 14px}
 .parte{margin:28px 0 12px;font-size:1.375rem} .parte:first-child{margin-top:0}
 .field input[type=password]{max-width:220px}

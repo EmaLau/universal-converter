@@ -38,6 +38,17 @@ class ConvertController extends Controller {
 		}
 	}
 
+	/** @param list<int> $fileIds */
+	#[NoAdminRequired]
+	#[FrontpageRoute(verb: 'POST', url: '/pdf')]
+	public function pdf(array $fileIds, string $tool, #[\SensitiveParameter] string $password = '', string $chain = ''): JSONResponse {
+		try {
+			return new JSONResponse(['job' => $this->jobs->startTool($this->uid(), $fileIds, $tool, $password, $chain)]);
+		} catch (ConvertException $e) {
+			return new JSONResponse(['error' => $e->getMessage()], Http::STATUS_BAD_REQUEST);
+		}
+	}
+
 	#[NoAdminRequired]
 	#[FrontpageRoute(verb: 'GET', url: '/status/{job}', requirements: ['job' => '[0-9a-f]{32}'])]
 	public function status(string $job): JSONResponse {

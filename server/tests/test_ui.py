@@ -461,7 +461,7 @@ def test_chain_without_steps_is_not_sent(page):
 
 def test_saved_chains_in_admin(browser, tmp_path):
     """Pagina /admin: catena creata, modificata, usata dalla pagina principale ed eliminata; anche sul telefono."""
-    app = create_app(Settings(work_dir=tmp_path, admin_login=False), default_graph())
+    app = create_app(Settings(work_dir=tmp_path, admin_password="prova"), default_graph())
     port = free_port()
     srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     t = threading.Thread(target=srv.run, daemon=True)
@@ -474,6 +474,8 @@ def test_saved_chains_in_admin(browser, tmp_path):
     pg.on("pageerror", lambda e: errors.append(str(e)))
     try:
         pg.goto(f"http://127.0.0.1:{port}/admin")
+        pg.fill("input[type=password]", "prova")
+        pg.keyboard.press("Enter")
         panel = pg.locator("section, .card, .panel", has=pg.locator("h2", has_text="Catene di operazioni")).last
         expect(panel).to_contain_text("Comprimi e numera")
         pg.fill("#cname", "Da spedire")

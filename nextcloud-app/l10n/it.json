@@ -19,7 +19,27 @@
         "“{name}”: queued (position {position})…": "«{name}»: in coda (posizione {position})…",
         "“{name}”: queued…": "«{name}»: in coda…",
         "Converting “{name}” failed: {error}": "Conversione di «{name}» non riuscita: {error}",
-        "Convert to…": "Converti in…"
+        "Convert to…": "Converti in…",
+        "Unknown tool": "Strumento sconosciuto",
+        "{tool} failed on “{name}”: {error}": "{tool} non riuscito su «{name}»: {error}",
+        "Cancel": "Annulla",
+        "OK": "OK",
+        "Password to open the PDF": "Password per aprire il PDF",
+        "Current password of the PDF": "Password attuale del PDF",
+        "{count} files": "{count} file",
+        "PDF tools": "Strumenti PDF",
+        "Chain: {name}": "Catena: {name}",
+        "Merge into one PDF": "Unisci in un PDF",
+        "Compress": "Comprimi",
+        "Compress a lot": "Comprimi molto",
+        "Make searchable (OCR)": "Rendi ricercabile (OCR)",
+        "Number the pages": "Numera le pagine",
+        "Rotate 90°": "Ruota di 90°",
+        "Protect with a password": "Proteggi con password",
+        "Remove the password": "Togli la password",
+        "Remove hidden data": "Togli i dati nascosti",
+        "Convert to PDF/A": "Converti in PDF/A",
+        "Repair": "Ripara"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }
