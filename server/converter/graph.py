@@ -64,6 +64,7 @@ def is_sensible(src: str, dst: str) -> bool:
 class Graph:
     def __init__(self, max_hops: int = MAX_HOPS):
         self.max_hops = max_hops
+        self.pdf_only = False            # solo conversioni da o verso PDF: niente jpg -> pdf -> png
         self.edges: list[Edge] = []
         self.disabled: set[tuple[str, str]] = set()
         self.plans: dict[str, dict[str, list[Edge]]] = {}
@@ -112,7 +113,7 @@ class Graph:
         return best
 
     def rebuild(self) -> None:
-        self.plans = {src: {d: p for d, p in self._shortest(src).items() if is_sensible(src, d)}
+        self.plans = {src: {d: p for d, p in self._shortest(src).items() if is_sensible(src, d) and (not self.pdf_only or "pdf" in (src, d))}
                       for src in {e.src for e in self.edges}}
         reachable = {d for p in self.plans.values() for d in p}
         self.batch = [t for t in BATCH_TARGETS.split() if t in reachable]
@@ -171,7 +172,11 @@ BATCH_TARGETS = ("pdf docx odt txt md html epub jpg png webp avif heic gif tiff 
                  "mp4 webm mkv mov csv xlsx json yaml srt vtt")
 
 
-def default_graph(disabled: Iterable[tuple[str, str]] = (), transcriber: Converter | None = None) -> Graph:
+# immagine "solo PDF" (EDITION=pdf): restano le conversioni che non chiedono LibreOffice, Calibre, FFmpeg...
+PDF_EDITION = {"pdf2docx", "PyMuPDF", "Poppler", "Ghostscript", "img2pdf"}
+
+
+def default_graph(disabled: Iterable[tuple[str, str]] = (), transcriber: Converter | None = None, edition: str = "full") -> Graph:
     g = Graph()
     # documenti, fogli di calcolo, presentazioni, disegni
     # niente txt da LibreOffice: con le tabelle l'esportazione Text di LO 25.2 entra in un ciclo infinito
@@ -228,5 +233,8 @@ def default_graph(disabled: Iterable[tuple[str, str]] = (), transcriber: Convert
     g.add_same("jpg png webp heic avif tiff gif", tools.imagemagick, "ImageMagick")
     g.add_same(AUDIO_OUT, tools.ffmpeg, "FFmpeg")
     g.add_same(VIDEO_OUT, tools.ffmpeg, "FFmpeg")
+    if edition == "pdf":
+        g.edges = [e for e in g.edges if e.tool in PDF_EDITION]
+        g.same, g.pdf_only = {}, True
     g.disable(disabled)  # calcola anche i percorsi
     return g

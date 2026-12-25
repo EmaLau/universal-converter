@@ -424,7 +424,7 @@ class PdfTool:
                 opts[o["name"]] = raw
             elif o["type"] == "select":
                 raw = raw or o["default"]
-                if raw not in [c[0] for c in o["choices"]]:
+                if raw not in [c[0] for c in o["choices"]] and not (o.get("pattern") and re.fullmatch(o["pattern"], raw)):
                     raise OptionError(f"valore non valido per '{o['label']}': {raw}")
                 opts[o["name"]] = raw
             elif o["type"] == "bool":
@@ -465,6 +465,8 @@ class PdfTool:
                 except ValueError:
                     raise OptionError(f"valore non valido per '{o['label']}': {raw}") from None
                 opts[o["name"]] = int(v) if o.get("integer") else v
+            elif o["type"] in ("chain", "steps"):  # le controlla chains.py, che conosce le catene salvate
+                opts[o["name"]] = raw
             elif o["type"] in STRUCTURED:
                 if o.get("required") and raw in ("", "[]", "{}"):
                     raise OptionError(f"manca '{o['label']}'")
@@ -566,6 +568,7 @@ TOOLS = (
                       ["bottom-left", "In basso a sinistra"], ["top-center", "In alto al centro"], ["top-right", "In alto a destra"],
                       ["top-left", "In alto a sinistra"]]},
                      {"name": "num_format", "type": "select", "label": "Formato dei numeri", "default": "{n}", "when": ["numbers"],
+                      "pattern": r".{0,60}\{n\}.{0,60}",  # dall'API anche un testo libero, es. "Pag. {n} di {tot}"
                       "choices": [["{n}", "1"], ["{n} / {tot}", "1 / 10"], ["- {n} -", "- 1 -"]]},
                      {"name": "num_start", "type": "number", "label": "Primo numero", "default": 1, "min": 0, "max": 100000,
                       "integer": True, "when": ["numbers"]},

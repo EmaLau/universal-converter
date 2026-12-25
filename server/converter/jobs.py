@@ -36,6 +36,22 @@ STAGED_HOURS = 1.0  # file scaricati da un indirizzo e non ancora convertiti
 class Upload(Protocol):
     async def read(self, size: int = -1) -> bytes: ...
 
+
+
+class LocalUpload:
+    """File gia' sul disco del server, al posto di un file caricato (cartella magica)."""
+
+    def __init__(self, path: Path):
+        self.path, self.pos = path, 0
+
+    async def read(self, size: int = -1) -> bytes:
+        with self.path.open("rb") as fh:
+            fh.seek(self.pos)
+            data = await asyncio.to_thread(fh.read, size)
+        self.pos += len(data)
+        return data
+
+
 MAX_BATCH_FILES = 2000  # file di un archivio convertiti in blocco
 SUBTITLE_EXTS = ("srt", "vtt", "ass", "ssa")
 MAX_SUBTITLES_BYTES = 10 * 1024 * 1024
@@ -136,8 +152,9 @@ class JobManager:
         if not self.settings.keep_jobs:
             shutil.rmtree(self.settings.jobs_dir, ignore_errors=True)  # lavori di un avvio precedente: via
         shutil.rmtree(self.staged_dir, ignore_errors=True)
-        for d in self.settings.work_dir.glob("quick-*"):  # informazioni e miniature interrotte (app.py)
-            shutil.rmtree(d, ignore_errors=True)
+        for pattern in ("quick-*", "magic-*"):  # informazioni e miniature (app.py) o cartella magica interrotte
+            for d in self.settings.work_dir.glob(pattern):
+                shutil.rmtree(d, ignore_errors=True)
         self.settings.jobs_dir.mkdir(parents=True, exist_ok=True)
         if self.settings.keep_jobs:
             self._restore()
@@ -363,6 +380,8 @@ class JobManager:
         names = [safe_filename(name) for _, name in uploads]
         bad = [n for n in names if ext_of(n) not in tool.accept]
         if bad:
+            if len(tool.accept) > 50:  # le catene: qualsiasi file che si possa convertire
+                raise JobError(400, f"Non so convertire .{ext_of(bad[0]) or '?'} in .pdf")
             kinds = "solo PDF" if tool.accept == ("pdf",) else "PDF e immagini" if "pdf" in tool.accept else "solo immagini"
             raise JobError(400, f"{tool.title} accetta {kinds}: {bad[0]}")
         if len(self.jobs) >= self.settings.max_queue:
@@ -396,6 +415,21 @@ class JobManager:
         self.jobs[job.id] = job
         self._persist(job)
         job.task = asyncio.create_task(self._process(job))
+        return job
+
+    async def wait(self, job: Job) -> Job:
+        """Aspetta la fine di un lavoro (API di Plico e cartella magica); se chi aspetta si ferma, si ferma anche il lavoro."""
+        try:
+            if job.task:
+                await job.task
+        except asyncio.CancelledError:
+            if not self._stopping:
+                self.drop(job)
+            raise
+        if job.state != "done" or not job.out_path:
+            err = job.error or "errore"
+            self.drop(job)
+            raise JobError(400, err)
         return job
 
     async def _save(self, upload: Upload, dest: Path, budget: int | None = None) -> int:
@@ -539,8 +573,9 @@ class JobManager:
     @staticmethod
     def _clean(job: Job, msg: str) -> str:
         """Toglie dai messaggi d'errore i percorsi interni (/work/jobs/<id>/step1/...): resta il nome del file."""
-        msg = re.sub(re.escape(str(job.dir)) + r"/(batch/(in/)?(\d+/)?)?(step\d+/)?", "", msg)
-        return re.sub(r"(/[\w.-]+)*/jobs/[0-9a-f]{32}/(batch/(in/)?(\d+/)?)?(step\d+/)?", "", msg)
+        inner = r"/(batch/(in/)?(\d+/)?)?(step\d+/)?(f\d+/(p\d+/)?(step\d+/)?)?"
+        msg = re.sub(re.escape(str(job.dir)) + inner, "", msg)
+        return re.sub(r"(/[\w.-]+)*/jobs/[0-9a-f]{32}" + inner, "", msg)
 
     def payload(self, job: Job) -> dict:
         """Stato del lavoro per il webhook, nella lingua del lavoro."""

@@ -24,6 +24,7 @@ from pathlib import Path
 
 from fastapi.security import APIKeyHeader
 
+from . import plico
 from .jobs import JobError
 
 # permesso -> descrizione mostrata nella pagina admin
@@ -46,7 +47,7 @@ header_scheme = APIKeyHeader(name="apikey", auto_error=False,
 
 def permission_for(method: str, path: str) -> str | None:
     """Permesso richiesto da una chiamata all'API, oppure None se la chiamata non ne richiede."""
-    if path in ("/api/formats", "/api/pdf") or path.startswith("/api/plan/"):
+    if path in ("/api/formats", "/api/pdf", "/api/pdf/chains", "/api/chains") or path.startswith("/api/plan/"):
         return "formats" if method == "GET" else None
     if path.startswith("/api/options/"):
         return "formats" if method == "GET" else None
@@ -54,6 +55,8 @@ def permission_for(method: str, path: str) -> str | None:
         return "convert" if method == "POST" else None
     if re.fullmatch(r"/api/jobs/[^/]+(/download|/preview)?", path):
         return "jobs"
+    if plico.perm_of(path):  # vecchi indirizzi di Plico
+        return "convert" if method == "POST" else None
     return None
 
 
@@ -193,7 +196,29 @@ class KeyStore:
     def public(kid: str, rec: dict) -> dict:
         return {"id": kid, "name": rec["name"], "prefix": rec["prefix"], "perms": rec["perms"],
                 "created": rec["created"], "last_used": rec["last_used"],
-                "max_jobs": rec.get("max_jobs"), "max_daily_mb": rec.get("max_daily_mb")}
+                "max_jobs": rec.get("max_jobs"), "max_daily_mb": rec.get("max_daily_mb"), "plico": rec.get("plico", [])}
+
+    def plico_perms(self, kid: str) -> set[str] | None:
+        """Permessi di Plico di una chiave importata; None se la chiave puo' gia' usare tutti gli strumenti."""
+        rec = self.keys.get(kid) or {}
+        return None if "convert" in rec.get("perms", []) else set(rec.get("plico", []))
+
+    def import_plico(self, keys: dict[str, dict]) -> int:
+        """Chiavi di Plico: valgono solo sui suoi vecchi indirizzi e con i permessi che avevano, finche' in /admin non
+        si danno loro anche quelli del convertitore."""
+        with self.lock:
+            known, done = {r["hash"] for r in self.keys.values()}, 0
+            for rec in keys.values():
+                if not re.fullmatch(r"[0-9a-f]{64}", rec["hash"]) or rec["hash"] in known:
+                    continue
+                kid = secrets.token_hex(6)
+                self.keys[kid] = {"name": str(rec["name"])[:80], "hash": rec["hash"], "prefix": str(rec["prefix"])[:10], "perms": [],
+                                  "created": int(rec["created"]), "last_used": rec.get("last_used"), "max_jobs": None,
+                                  "max_daily_mb": None, "plico": [p for p in rec["perms"] if p in plico.PERMS]}
+                done += 1
+            if done:
+                self._save()
+            return done
 
     @staticmethod
     def _clean_perms(perms: list[str]) -> list[str]:
@@ -202,8 +227,9 @@ class KeyStore:
             raise JobError(400, f"Permessi sconosciuti: {', '.join(bad)}")
         return [p for p in PERMISSIONS if p in perms]
 
-    def check_key(self, key: str, perm: str) -> str:
-        """401 se la chiave non esiste, 403 se non ha il permesso; aggiorna l'ultimo uso e restituisce l'id."""
+    def check_key(self, key: str, perm: str, old: str | None = None) -> str:
+        """401 se la chiave non esiste, 403 se non ha il permesso; aggiorna l'ultimo uso e restituisce l'id.
+        ``old``: permesso di Plico che basta al posto di ``perm`` ("" = uno qualsiasi)."""
         h = self._hash(key)
         with self.lock:
             for kid, rec in self.keys.items():
@@ -211,8 +237,9 @@ class KeyStore:
                     break
             else:
                 raise JobError(401, "Chiave API non valida")
-            if perm not in rec["perms"]:
-                raise JobError(403, f"La chiave non ha il permesso '{perm}'")
+            mine = rec.get("plico", [])
+            if perm not in rec["perms"] and not (old is not None and (old in mine or (not old and mine))):
+                raise JobError(403, f"La chiave non ha il permesso '{old if mine and old else perm}'")
             now = time.time()
             rec["last_used"] = int(now)
             if now - self._last_save >= LAST_USED_EVERY:

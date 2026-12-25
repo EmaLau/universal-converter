@@ -3,10 +3,24 @@
    (anche quelli creati dal JavaScript o arrivati dall'API, come i nomi degli strumenti PDF) viene tradotto con
    questo dizionario. La lingua parte da quella del browser e si cambia con il selettore IT / EN (ricordato in
    localStorage). Alle richieste al server si aggiunge Accept-Language, cosi' anche errori, passaggi e note dei
-   lavori arrivano nella lingua giusta. Stesso meccanismo di Plico. */
+   lavori arrivano nella lingua giusta. Usato anche in /admin. */
 "use strict";
 const UC_I18N = (() => {
   const EN = {
+    // catene di operazioni (steps.js, strumento "chain", pagina /admin)
+    "Più operazioni in fila": "Several steps in a row", "Una dopo l'altra sugli stessi file, anche con una catena salvata": "One after the other on the same files, or with a saved chain",
+    "Esegui": "Run", "Catena": "Chain", "Nuova: scegli le operazioni": "New: choose the steps", "Aggiungi un'operazione…": "Add a step…", "Aggiungi un'operazione": "Add a step",
+    "Aggiungi almeno un'operazione": "Add at least one step", "Converti il risultato": "Convert the result", "Formato": "Format",
+    "Togli l'operazione": "Remove the step", "Questo file non si può trasformare in PDF": "This file cannot be turned into a PDF",
+    "PDF, documenti, immagini: ciò che non è un PDF viene prima convertito.": "PDFs, documents, images: anything that is not a PDF is converted first.",
+    "Strumenti per i PDF": "PDF tools", "Unire, firmare, comprimere, proteggere e altro. Niente cloud: tutto avviene sul tuo server.": "Merge, sign, compress, protect and more. No cloud: everything happens on your own server.",
+    "Convertitore · Area admin": "Converter · Admin area", "Area admin": "Admin area", "Catene di operazioni": "Chains of steps", "Nuova catena": "New chain", "Modifica la catena": "Edit the chain",
+    "Più operazioni in fila sullo stesso file, con un nome. Si usano dalla pagina web, dall'API, dall'app Nextcloud e dalla cartella magica.":
+      "Several steps in a row on the same file, with a name. Use them from the web page, the API, the Nextcloud app and the magic folder.",
+    "Nome": "Name", "es. Pronto da spedire": "e.g. Ready to send", "Cartella magica in Nextcloud": "Magic folder in Nextcloud", "Cartella magica": "Magic folder", "Salva la catena": "Save the chain",
+    "Elimina": "Delete", "Conferma eliminazione": "Confirm deletion", "Nessuna catena per ora.": "No chains yet.",
+    "Cartella magica non configurata: servono NEXTCLOUD_URL, NEXTCLOUD_USER e NEXTCLOUD_PASSWORD_FILE sul server.": "Magic folder not configured: set NEXTCLOUD_URL, NEXTCLOUD_USER and NEXTCLOUD_PASSWORD_FILE on the server.",
+    "Chiave di Plico: sui vecchi indirizzi vale con i permessi che aveva": "Plico key: on the old addresses it works with the permissions it had",
     // intestazione e home
     "Convertitore": "Converter", "Documentazione": "Documentation", "Documentazione API": "API docs",
     "Tutti gli strumenti": "All tools",
@@ -32,7 +46,7 @@ const UC_I18N = (() => {
     "Tabelle PDF in Excel": "PDF tables to Excel", "Ogni tabella in un foglio": "Each table in a sheet",
     "Video in sottotitoli": "Video to subtitles", "Trascrizione SRT con Whisper": "SRT transcription with Whisper",
     "Audio in testo": "Audio to text", "Trascrizione con Whisper": "Transcription with Whisper",
-    "Immagini da un PDF": "Images from a PDF", "Le immagini originali in uno ZIP, in Plico": "The original images in a ZIP, in Plico",
+    "Immagini da un PDF": "Images from a PDF",
     "Word in PDF": "Word to PDF", "Excel in PDF": "Excel to PDF", "PowerPoint in PDF": "PowerPoint to PDF",
     "Immagini in PDF": "Images to PDF", "PDF in JPG": "PDF to JPG", "Una immagine per pagina": "One image per page",
     "HEIC in JPG": "HEIC to JPG", "Foto di iPhone": "iPhone photos", "Immagine in PNG": "Image to PNG",
@@ -71,7 +85,7 @@ const UC_I18N = (() => {
     "Precisione (DPI)": "Precision (DPI)", "Scegli sulla pagina": "Choose on the page", "Chiudi la pagina": "Close the page", "1 zona": "1 area", "Aggiungi prima un PDF.": "Add a PDF first.",
     "Preparazione della pagina…": "Preparing the page…", "Togli la zona": "Remove the area", "Pagina precedente": "Previous page", "Pagina successiva": "Next page",
     "Trascina per disegnare una zona, premila per toglierla.": "Drag to draw an area, press it to remove it.", "Scaricato: sul server non c'è più": "Downloaded: no longer on the server",
-    // strumenti presi da Plico
+    // strumenti PDF
     "Un segnalibro per ogni file": "One bookmark per file", "Intervalli (vuoto = tutto il documento)": "Ranges (empty = the whole document)",
     "Senza intervalli: pagine per file": "Without ranges: pages per file", "Riordina pagine": "Reorder pages",
     "Cambia l'ordine, gira, ripeti o togli le pagine": "Change the order, turn, repeat or remove pages", "Salva il nuovo ordine": "Save the new order",
@@ -132,7 +146,6 @@ const UC_I18N = (() => {
     "Trascina sulla pagina; premi un segno per toglierlo.": "Drag on the page; press a mark to remove it.", "1 annotazione": "1 annotation",
     "100 DPI": "100 DPI", "200 DPI": "200 DPI", "400 DPI": "400 DPI", "600 DPI": "600 DPI",
     "Più strumenti in fila sullo stesso PDF": "Several tools in a row on the same PDF",
-    "Altri strumenti PDF in Plico": "More PDF tools in Plico",
     "Firma, oscura, proteggi, filigrana, PDF/A, confronta e altro": "Sign, redact, protect, watermark, PDF/A, compare and more",
     // area di lavoro
     "← Tutti gli strumenti": "← All tools",
@@ -144,8 +157,8 @@ const UC_I18N = (() => {
     "Conversione…": "Converting…", "In coda…": "Queued…", "connessione interrotta": "connection lost",
     // pagina admin
     "Chiavi API": "API keys", "Convertitore · Chiavi API": "Converter · API keys", "Esci": "Log out",
-    "Le chiavi servono agli script e agli altri servizi (app Nextcloud, Plico, curl, Comandi rapidi di iPhone) per usare l'API. Ognuna ha i suoi permessi e si può revocare in ogni momento. La pagina web non ne ha bisogno.":
-      "Keys let scripts and other services (Nextcloud app, Plico, curl, iPhone Shortcuts) use the API. Each one has its own permissions and can be revoked at any time. The web page doesn't need one.",
+    "Le chiavi servono agli script e agli altri servizi (app Nextcloud, curl, Comandi rapidi di iPhone) per usare l'API. Ognuna ha i suoi permessi e si può revocare in ogni momento. La pagina web non ne ha bisogno.":
+      "Keys let scripts and other services (Nextcloud app, curl, iPhone Shortcuts) use the API. Each one has its own permissions and can be revoked at any time. The web page doesn't need one.",
     "Area admin disattivata": "Admin area disabled",
     "Per attivarla imposta la variabile": "To enable it set the variable", ", oppure scrivi la password nel file": ", or write the password in the file",
     "della cartella dei dati (": "in the data folder (", ", predefinita": ", default", "), poi riavvia il servizio.": "), then restart the service.",
@@ -161,7 +174,7 @@ const UC_I18N = (() => {
     "Formati e piani di conversione": "Formats and conversion plans", "Avviare conversioni e strumenti PDF": "Start conversions and PDF tools",
     "Stato, download e cancellazione dei lavori": "Job status, download and deletion",
     "Lavori contemporanei": "Concurrent jobs", "MB al giorno": "MB per day", "senza limite": "no limit",
-    "Apri in Plico": "Open in Plico",
+    
     // anteprima, cronologia, indirizzi, incolla, app installabile (2.4)
     "⤓ Installa": "⤓ Install", "Conversioni recenti": "Recent conversions", "Ultimi lavori": "Recent jobs", "Vai al contenuto": "Skip to content", "Audio e video": "Audio and video", "Ebook e altro": "Ebooks and more", "Svuota la cronologia": "Clear history",
     "Solo in questo browser. I risultati restano sul server per qualche ora.": "Only in this browser. Results stay on the server for a few hours.",
@@ -220,6 +233,8 @@ const UC_I18N = (() => {
       "Off, and no password is set: to turn it back on set CONVERTER_ADMIN_PASSWORD or the admin-password file and restart.",
   };
   const RX = [
+    [/^Al massimo (\d+) operazioni$/, "At most $1 steps"],
+    [/^Cartella magica attiva: (.+), cartella (.+), controllo ogni (\d+) s\. Elaborati: (\d+), errori: (\d+)\.(?: Ultimo problema: (.*))?$/s, m => `Magic folder active: ${m[1]}, folder ${m[2]}, checked every ${m[3]} s. Processed: ${m[4]}, errors: ${m[5]}.` + (m[6] ? ` Last problem: ${m[6]}` : "")],
     [/^Converti (\d+) file$/, "Convert $1 files"],
     [/^(.+) (\d+) PDF$/, m => tr(m[1]) + " " + m[2] + " PDFs"],
     [/^(.+) \*$/, m => tr(m[1]) + " *"],

@@ -111,7 +111,7 @@ def files(*items):
 
 def test_pdf_list(client):
     r = client.get("/api/pdf").json()
-    assert [t["name"] for t in r["tools"]] == ["merge", "rotate", "extract"]
+    assert [t["name"] for t in r["tools"]] == ["merge", "rotate", "extract", "chain"]
     assert r["tools"][1]["options"][0]["name"] == "angle"
 
 

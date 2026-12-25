@@ -42,16 +42,17 @@ from fastapi import Body, FastAPI, File, Form, Request, Security, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from starlette.background import BackgroundTask
 
-from . import __version__, apikeys, i18n, options, pdftools, tools, webhooks
+from . import __version__, apikeys, chains, i18n, options, pdftools, plico, tools, webhooks
 from .config import Settings
 from .formats import ext_of, is_graphviz, normalize, safe_filename
 from .graph import Graph, default_graph
 from .jobs import JobError, JobManager
+from .magic import MagicFolder
 from .transcribe import Transcriber
 from .runner import ConvError, set_file_size_limit, set_memory_limit
 
 STATIC = Path(__file__).parent / "static"
-STATIC_FILES = {"i18n.js": "text/javascript", "icon.svg": "image/svg+xml", "icon-192.png": "image/png",
+STATIC_FILES = {"i18n.js": "text/javascript", "steps.js": "text/javascript", "icon.svg": "image/svg+xml", "icon-192.png": "image/png",
                 "icon-512.png": "image/png", "icon-maskable-512.png": "image/png", "apple-touch-icon.png": "image/png"}
 # le anteprime sono servite dallo stesso sito della pagina: niente script, niente moduli, niente frame
 CSP_PREVIEW = "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox"
@@ -146,6 +147,27 @@ class AppContext:
     manager: JobManager
     keys: apikeys.KeyStore
     pdf_tools: dict
+    chains: chains.ChainStore
+    magic: MagicFolder | None = None
+
+    def __post_init__(self):
+        self.quick = asyncio.Semaphore(self.settings.max_parallel)  # informazioni e miniature: fuori dalla coda dei lavori
+
+    async def quick_op(self, op: str, file: UploadFile, opts: dict) -> dict:
+        """Operazione breve su un PDF: risponde subito e non lascia file sul server."""
+        if not importlib.util.find_spec("pymupdf"):
+            raise JobError(501, "Funzione non disponibile su questo server")
+        async with self.quick:
+            tmp = Path(tempfile.mkdtemp(prefix="quick-", dir=self.settings.work_dir))
+            try:
+                src = tmp / "input.pdf"
+                await self.manager._save(file, src)
+                _, res = await pdftools.pdfop(op, [src], tmp, opts, timeout=120)
+                return res
+            except ConvError as e:
+                raise JobError(400, str(e).replace(f"{tmp}/", "")) from None
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
 
     @staticmethod
     def lang_of(request: Request) -> str:
@@ -251,7 +273,7 @@ def _add_page_routes(app: FastAPI, ctx: AppContext) -> None:
     @app.get("/healthz", tags=["Servizio"])
     async def healthz():
         """Stato del servizio e programmi di conversione installati: non richiede la chiave."""
-        return {"ok": True, "version": __version__, **manager.stats(), "programs": programs()}
+        return {"ok": True, "version": __version__, "edition": settings.edition, **manager.stats(), "programs": programs()}
 
 
 def _add_api_routes(app: FastAPI, ctx: AppContext) -> None:
@@ -267,7 +289,7 @@ def _add_api_routes(app: FastAPI, ctx: AppContext) -> None:
         """Formati e combinazioni supportate. Permesso: `formats`."""
         return graph.payload() | {"retain_hours": settings.retain_hours,
                                   "max_upload_bytes": settings.max_upload_bytes,
-                                  "plico_url": settings.plico_url, "previews": settings.previews,
+                                  "edition": settings.edition, "previews": settings.previews,
                                   "url_import": settings.url_import}
 
     @app.get("/api/plan/{src}/{dst}", **api)
@@ -327,42 +349,30 @@ def _add_api_routes(app: FastAPI, ctx: AppContext) -> None:
         """Strumenti PDF disponibili (unire, dividere, ruotare, comprimere, OCR...) e loro opzioni. Permesso: `formats`."""
         return {"tools": [t.public() for t in pdf_tools.values()], "max_upload_bytes": settings.max_upload_bytes}
 
-    quick = asyncio.Semaphore(settings.max_parallel)  # informazioni e miniature: fuori dalla coda dei lavori
-
-    async def quick_op(op: str, file: UploadFile, opts: dict) -> dict:
-        """Operazione breve su un PDF: risponde subito e non lascia file sul server."""
-        if not importlib.util.find_spec("pymupdf"):
-            raise JobError(501, "Funzione non disponibile su questo server")
-        async with quick:
-            tmp = Path(tempfile.mkdtemp(prefix="quick-", dir=settings.work_dir))
-            try:
-                src = tmp / "input.pdf"
-                await manager._save(file, src)
-                _, res = await pdftools.pdfop(op, [src], tmp, opts, timeout=120)
-                return res
-            except ConvError as e:
-                raise JobError(400, str(e).replace(f"{tmp}/", "")) from None
-            finally:
-                shutil.rmtree(tmp, ignore_errors=True)
+    @app.get("/api/pdf/chains", **api)
+    async def chains_list(request: Request):
+        """Catene salvate: nome, id e passaggi (le password sono nascoste). Si creano nella pagina `/admin` e si usano con
+        `POST /api/pdf/chain`. Permesso: `formats`."""
+        return {"chains": ctx.chains.public(lang_of(request))}
 
     @app.post("/api/pdf/info", **api)
     async def pdf_info(file: UploadFile = File(...)):
         """Pagine, protezione, dimensione, metadati e numero di campi di un PDF (campo `file`). Risponde subito, senza
         creare un lavoro; il file non resta sul server. Permesso: `convert`."""
-        return await quick_op("info", file, {})
+        return await ctx.quick_op("info", file, {})
 
     @app.post("/api/pdf/thumbs", **api)
     async def pdf_thumbs(file: UploadFile = File(...), first: int = Form(1, ge=1), count: int = Form(50, ge=1, le=1000),
                          width: int = Form(160, ge=40, le=2000)):
         """Miniature JPEG di `count` pagine a partire da `first`, larghe `width` pixel. Risponde subito, senza creare
         un lavoro; il file non resta sul server. Permesso: `convert`."""
-        return await quick_op("thumbs", file, {"first": first, "count": count, "width": width})
+        return await ctx.quick_op("thumbs", file, {"first": first, "count": count, "width": width})
 
     @app.post("/api/pdf/fields", **api)
     async def pdf_fields(file: UploadFile = File(...)):
         """Campi di un modulo PDF: nome, etichetta, tipo, valore, scelte e pagina. Risponde subito, senza creare un
         lavoro; il file non resta sul server. Permesso: `convert`."""
-        return await quick_op("fields", file, {})
+        return await ctx.quick_op("fields", file, {})
 
     @app.post("/api/pdf/{tool}", status_code=201, **api)
     async def pdf_job(request: Request, tool: str, files: list[UploadFile] = File(...), pages: str | None = Form(None),
@@ -374,6 +384,9 @@ def _add_api_routes(app: FastAPI, ctx: AppContext) -> None:
         con tipo e limiti, sono in `GET /api/pdf`: si mandano come campi del modulo con lo stesso nome. Le opzioni
         `areas` sono JSON `[{"page": 1, "box": [x0, y0, x1, y1]}]`, in frazioni della pagina; `marks` e `fields` sono JSON
         descritti nella documentazione; quelle `file` sono file.
+        *chain* esegue piu' strumenti in fila: `chain` = nome o id di una catena salvata, oppure `steps` = JSON
+        `[{"tool": "ocr"}, {"tool": "compress", "options": {"level": "high"}}, {"tool": "convert", "target": "docx"}]`;
+        accetta anche file che non sono PDF e con piu' file risponde con uno ZIP.
         Gli strumenti con `sensitive` cancellano il risultato dopo il primo download.
         Lo stato e il risultato si leggono con `/api/jobs/{id}`. Permesso: `convert`."""
         t = pdf_tools.get(tool)
@@ -382,8 +395,10 @@ def _add_api_routes(app: FastAPI, ctx: AppContext) -> None:
         try:
             form = await request.form()
             opts = t.parse({k: v for k, v in form.items() if isinstance(v, str)})
-        except pdftools.OptionError as e:
-            raise JobError(400, str(e)) from None
+            if tool == "chain":
+                t, opts = ctx.chains.prepare(opts["chain"], opts["steps"], [f.filename or "" for f in files])
+        except (pdftools.OptionError, chains.ChainError) as e:
+            raise JobError(getattr(e, "status", 400), str(e)) from None
         args = job_args(request, callback_url)
         extras = {}
         for o in t.file_options:
@@ -545,16 +560,53 @@ def _add_admin_routes(app: FastAPI, ctx: AppContext) -> None:
         return {"ok": True}
 
 
+    # ------------------------------------------------------------ catene salvate e cartella magica
+
+    def chain_errors(fn, *args):
+        try:
+            return fn(*args)
+        except chains.ChainError as e:
+            raise JobError(e.status, str(e)) from None
+
+    @app.get("/admin/api/chains", include_in_schema=False)
+    async def admin_chains(request: Request):
+        admin_only(request)
+        return {"chains": ctx.chains.public(ctx.lang_of(request)),
+                "magic": ctx.magic.public() | {"stats": ctx.magic.stats} if ctx.magic else None}
+
+    @app.post("/admin/api/chains", include_in_schema=False)
+    async def admin_chain_create(request: Request, body: dict = Body(...)):
+        admin_only(request, write=True)
+        return chain_errors(ctx.chains.create, body.get("name"), body.get("steps"), bool(body.get("magic")))
+
+    @app.put("/admin/api/chains/{cid}", include_in_schema=False)
+    async def admin_chain_update(request: Request, cid: str, body: dict = Body(...)):
+        admin_only(request, write=True)
+        return chain_errors(ctx.chains.update, cid, body.get("name"), body.get("steps"), body.get("magic"))
+
+    @app.delete("/admin/api/chains/{cid}", include_in_schema=False)
+    async def admin_chain_delete(request: Request, cid: str):
+        admin_only(request, write=True)
+        chain_errors(ctx.chains.delete, cid)
+        return {"ok": True}
+
+
 def create_app(settings: Settings | None = None, graph: Graph | None = None,
                pdf_tools: dict[str, pdftools.PdfTool] | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     transcriber = Transcriber(settings.whisper_url, settings.whisper_model, settings.whisper_api_key) \
         if settings.whisper_url else None
-    graph = graph or default_graph(settings.disabled, transcriber)
+    graph = graph or default_graph(settings.disabled, transcriber, settings.edition)
     pdf_tools = pdftools.available_tools() if pdf_tools is None else pdf_tools
     manager = JobManager(settings, graph)
+    if any(t in pdf_tools for t in chains.CHAINABLE):
+        pdf_tools = {**pdf_tools}
+        pdf_tools["chain"] = chains.make_tool(lambda: manager, graph, pdf_tools)
     manager.pdf_tools = pdf_tools
     keys = apikeys.KeyStore(settings.keys_dir, settings.admin_password, settings.require_key, settings.admin_login)
+    store = chains.ChainStore(settings.keys_dir, pdf_tools, graph)
+    plico.import_data(settings.keys_dir / "plico", keys, store)
+    magic = MagicFolder(settings, manager, store) if settings.magic and "chain" in pdf_tools else None
     set_file_size_limit(settings.max_output_bytes)
     set_memory_limit(settings.tool_memory_bytes)
     tools.configure(settings.auto_ocr, settings.ocr_lang)
@@ -565,7 +617,11 @@ def create_app(settings: Settings | None = None, graph: Graph | None = None,
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         await manager.start()
+        watcher = asyncio.create_task(magic.loop()) if magic else None
         yield
+        if watcher:
+            watcher.cancel()
+            await asyncio.gather(watcher, return_exceptions=True)
         await manager.stop()
         keys.flush()  # salva l'"ultimo uso" delle chiavi rimasto in memoria
 
@@ -573,7 +629,7 @@ def create_app(settings: Settings | None = None, graph: Graph | None = None,
                   docs_url="/apidocs", redoc_url=None, openapi_url="/apidocs/openapi.json")
     app.state.manager = manager
     app.state.keys = keys
-    ctx = AppContext(settings, graph, manager, keys, pdf_tools)
+    ctx = AppContext(settings, graph, manager, keys, pdf_tools, store, magic)
     error_response = ctx.error_response
 
     def security_headers(request: Request, resp):
@@ -602,7 +658,9 @@ def create_app(settings: Settings | None = None, graph: Graph | None = None,
             if perm:
                 key = request.headers.get("apikey")
                 if key:
-                    request.state.key_id = keys.check_key(key, perm)
+                    path = request.url.path
+                    old = "" if path == "/api/chains" else plico.perm_of(path)
+                    request.state.key_id = keys.check_key(key, perm, old)
                 elif keys.require_key and not keys.verify("session", request.cookies.get(apikeys.SESSION_COOKIE)):
                     raise JobError(401, "Serve una chiave API nell'intestazione 'apikey'")
         except JobError as e:
@@ -612,4 +670,6 @@ def create_app(settings: Settings | None = None, graph: Graph | None = None,
     _add_page_routes(app, ctx)
     _add_api_routes(app, ctx)
     _add_admin_routes(app, ctx)
+    if settings.plico_api:
+        plico.add_routes(app, ctx)
     return app

@@ -28,6 +28,9 @@ TERMS = {
     "PDF in Xournal++": "PDF to Xournal++",
     "PDF/A": "PDF/A",
     "Ripara PDF": "Repair PDF",
+    "Più operazioni in fila": "Several steps in a row",
+    "Comprimi e numera": "Compress and number", "Archivio (OCR + PDF/A)": "Archive (OCR + PDF/A)",
+    "Pulisci prima di condividere": "Clean before sharing",
     "Password per aprirlo": "Password to open it",
     "Password": "Password",
     "Annotazioni": "Annotations",
@@ -219,6 +222,26 @@ _EN: list[tuple[str, str]] = [
      "original choose Layout “Identical”"),
     # passaggi
     (r"(.+) \(nuovo tentativo\)", r"\1 (retry)"),
+    # catene, cartella magica, vecchi indirizzi di Plico
+    (r"(\d+/\d+) · (.+)", r"\1 · \2"),
+    (r'catena non valida: serve \[\{"tool": "compress", "options": \{\}\}, \.\.\.\]', 'invalid chain: [{"tool": "compress", "options": {}}, ...] is needed'),
+    (r"troppi passaggi: al massimo (\d+)", r"too many steps: at most \1"),
+    (r"la conversione puo' essere solo l'ultimo passaggio", "a conversion can only be the last step"),
+    (r"operazione non disponibile nelle catene: (.*)", r"this step is not available in chains: \1"),
+    (r"Dai un nome alla catena", "Give the chain a name"),
+    (r"Esiste gia' una catena con questo nome", "There is already a chain with this name"),
+    (r"Catena inesistente", "Chain does not exist"),
+    (r"operazione sconosciuta: (.*)", r"unknown operation: \1"),
+    (r"opzioni non valide per '(.*)'", r"invalid options for '\1'"),
+    (r"numero non valido: (.*)", r"invalid number: \1"),
+    (r"elenco delle zone non valido", "invalid list of areas"),
+    (r"elenco delle annotazioni non valido", "invalid list of annotations"),
+    (r"elenco delle pagine non valido", "invalid list of pages"),
+    (r"elenco dei valori non valido", "invalid list of values"),
+    (r"elenco dei passaggi non valido", "invalid list of steps"),
+    (r"riquadro della firma non valido", "invalid signature box"),
+    (r"la rotazione deve essere di 90, 180 o 270 gradi", "the rotation must be 90, 180 or 270 degrees"),
+    (r"Formato immagine sconosciuto", "Unknown image format"),
     # area admin
     (r"Area admin disattivata: imposta CONVERTER_ADMIN_PASSWORD", "Admin area disabled: set CONVERTER_ADMIN_PASSWORD"),
     (r"Accedi con la password admin", "Log in with the admin password"),
@@ -241,13 +264,15 @@ SUFFIXES = {"-unito": "-merged", "-diviso": "-split", "-estratto": "-extracted",
             "-confronto": "-comparison", "-riordinato": "-reordered", "-protetto": "-protected", "-sbloccato": "-unlocked",
             "-metadati": "-metadata", "-numerato": "-numbered", "-filigrana": "-watermark", "-annotato": "-annotated",
             "-compilato": "-filled", "-pagine": "-pages", "-fogli": "-sheets", "-immagini": "-images",
-            "-scansione": "-scan", "-riparato": "-repaired"}
+            "-scansione": "-scan", "-riparato": "-repaired", "-elaborato": "-processed"}
 
 
 def filename(name: str, lang: str) -> str:
     """'relazione-compresso.pdf' -> 'relazione-compressed.pdf' in inglese."""
     if lang == "it":
         return name
+    if name == "risultati.zip":
+        return "results.zip"
     stem, dot, ext = name.rpartition(".")
     for it, en in SUFFIXES.items():
         if dot and stem.endswith(it):
