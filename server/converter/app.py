@@ -358,6 +358,12 @@ def _add_api_routes(app: FastAPI, ctx: AppContext) -> None:
         un lavoro; il file non resta sul server. Permesso: `convert`."""
         return await quick_op("thumbs", file, {"first": first, "count": count, "width": width})
 
+    @app.post("/api/pdf/fields", **api)
+    async def pdf_fields(file: UploadFile = File(...)):
+        """Campi di un modulo PDF: nome, etichetta, tipo, valore, scelte e pagina. Risponde subito, senza creare un
+        lavoro; il file non resta sul server. Permesso: `convert`."""
+        return await quick_op("fields", file, {})
+
     @app.post("/api/pdf/{tool}", status_code=201, **api)
     async def pdf_job(request: Request, tool: str, files: list[UploadFile] = File(...), pages: str | None = Form(None),
                       angle: str | None = Form(None), level: str | None = Form(None), lang: str | None = Form(None),
@@ -366,7 +372,8 @@ def _add_api_routes(app: FastAPI, ctx: AppContext) -> None:
         e le opzioni dello strumento: `pages` (es. `1-3, 5, 8-`), `angle` (90, 180, 270), `level` (low, medium,
         high), `lang` (lingue di Tesseract, es. `ita+eng`), `force` (true per rifare l'OCR). Le altre opzioni,
         con tipo e limiti, sono in `GET /api/pdf`: si mandano come campi del modulo con lo stesso nome. Le opzioni
-        `areas` sono JSON `[{"page": 1, "box": [x0, y0, x1, y1]}]`, in frazioni della pagina; quelle `file` sono file.
+        `areas` sono JSON `[{"page": 1, "box": [x0, y0, x1, y1]}]`, in frazioni della pagina; `marks` e `fields` sono JSON
+        descritti nella documentazione; quelle `file` sono file.
         Gli strumenti con `sensitive` cancellano il risultato dopo il primo download.
         Lo stato e il risultato si leggono con `/api/jobs/{id}`. Permesso: `convert`."""
         t = pdf_tools.get(tool)

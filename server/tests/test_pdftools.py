@@ -68,8 +68,8 @@ def test_option_parsing():
     tools = {t.name: t for t in pdftools.TOOLS}
     assert tools["rotate"].parse({"angle": "180"}) == {"angle": 180, "pages": ""}
     assert tools["rotate"].parse({}) == {"angle": 90, "pages": ""}
-    assert tools["compress"].parse({}) == {"level": "medium"}
-    assert tools["ocr"].parse({"lang": "ITA", "force": "true"}) == {"lang": "ita", "force": True}
+    assert tools["compress"].parse({}) == {"level": "medium", "gray": False}
+    assert tools["ocr"].parse({"lang": "ITA", "force": "true"}) == {"lang": "ita", "force": True, "deskew": False}
     for name, form in (("rotate", {"angle": "45"}), ("compress", {"level": "max"}), ("extract", {}),
                        ("ocr", {"lang": "ita; rm -rf"}), ("split", {"pages": "x"})):
         with pytest.raises(OptionError):
@@ -162,7 +162,7 @@ needs = lambda *names: pytest.mark.skipif(not all(shutil.which(n) for n in names
 
 
 def job_for(tmp_path, name="prova.pdf"):
-    return SimpleNamespace(filename=name, progress=None, note="", step="")
+    return SimpleNamespace(filename=name, progress=None, note="", step="", names=[name] * 50, extras={})
 
 
 def run_tool(tool, tmp_path, inputs, form=None):

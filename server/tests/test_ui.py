@@ -100,13 +100,13 @@ def files(*items):
 def test_cards(page):
     # 2.8: tutti gli strumenti subito visibili, in blocchi colorati per gruppo; in cima a ogni blocco quelli in evidenza
     groups = page.locator("#grid .gruppo h3").all_inner_texts()
-    assert groups[0] == "PDF" and "Documenti" in groups and "Immagini" in groups and "Audio e video" in groups
+    assert groups[:4] == ["Pagine", "Modifica", "Sicurezza", "Da e verso PDF"] and "Documenti" in groups and "Immagini" in groups and "Audio e video" in groups
     cards = page.locator("#grid .tool b").all_inner_texts()
     for name in ("PDF in Word", "PDF in PowerPoint", "Tabelle PDF in Excel", "Email in PDF",
-                 "Diagrammi in SVG", "Immagini da un PDF", "Altri strumenti PDF in Plico"):
+                 "Diagrammi in SVG", "Riordina pagine", "Altri strumenti PDF in Plico"):
         assert name in cards, name
-    assert page.locator("a.tool[href$='#estraiimg']").count() == 1
-    pdf = page.locator("#grid .gruppo", has=page.locator("h3", has_text="PDF")).first
+    assert cards.count("Immagini in PDF") == 1  # lo strumento prende il posto della conversione
+    pdf = page.locator("#grid .gruppo", has=page.locator("h3", has_text="Da e verso PDF")).first
     assert pdf.locator(".tool b").first.inner_text() == "PDF in Word"
     # la descrizione resta per i lettori di schermo e come suggerimento
     word = page.locator("#grid .tool", has_text="Word in PDF").first
@@ -307,3 +307,116 @@ def test_sign_and_compare(page):
     page.set_input_files("#input", files(("v1.pdf", small_pdf("gatto")), ("v2.pdf", small_pdf("cane"))))
     page.click("#go")
     expect(page.locator("#files .row", has_text="v1-confronto.pdf").locator(".ok")).to_contain_text("1 pagina diversa", timeout=20000)
+
+
+def result(page) -> bytes:
+    expect(page.locator("#files .ok")).to_have_count(1, timeout=20000)
+    with page.expect_download() as dl:
+        page.click("#files .dl")
+    return open(dl.value.path(), "rb").read()
+
+
+def test_reorder_pages(page):
+    fitz = pytest.importorskip("pymupdf")
+    pytest.importorskip("pikepdf")
+    if not page.evaluate("P.some(t => t.name === 'organize')"):
+        pytest.skip("serve qpdf")
+    page.evaluate("location.hash = 'pdf=organize'")
+    page.set_input_files("#input", files(("a.pdf", small_pdf("uno", "due", "tre"))))
+    expect(page.locator(".mini img")).to_have_count(3)
+    page.locator(".mini li").nth(2).drag_to(page.locator(".mini li").nth(0))
+    expect(page.locator("#opt-order")).to_have_value("3, 1, 2")
+    page.locator(".mini li").nth(1).get_by_label("Gira").click()
+    page.locator(".mini li").nth(2).get_by_label("Togli la pagina").click()
+    expect(page.locator("#opt-order")).to_have_value("3, 1r90")
+    page.locator(".mini li").nth(0).get_by_label("Sposta dopo").click()
+    expect(page.locator("#opt-order")).to_have_value("1r90, 3")
+    page.fill("#opt-order", "2-3, 1")  # scritto a mano: le miniature lo seguono
+    page.locator("#opt-order").blur()
+    assert page.locator(".mini li > span").all_inner_texts() == ["Pagina 2", "Pagina 3", "Pagina 1"]
+    page.click("#go")
+    with fitz.open("pdf", result(page)) as d:
+        assert [p.get_text().strip() for p in d] == ["due", "tre", "uno"]
+
+
+def test_annotate(page):
+    fitz = pytest.importorskip("pymupdf")
+    page.evaluate("location.hash = 'pdf=annotate'")
+    page.set_input_files("#input", files(("a.pdf", small_pdf("uno"))))
+    page.click("#opt-marks")
+    expect(page.locator(".zone .pg img")).to_be_visible()
+    draw_zone(page, .05, .05, .5, .15)
+    for kind in ("Freccia", "Disegno", "Riquadro"):
+        page.locator(".zone").get_by_role("button", name=kind, exact=True).click()
+        draw_zone(page, .1, .3, .4, .4)
+        page.locator(".zone .bx").last.click()  # premuto: il segno sparisce
+        expect(page.locator(".zone .bx")).to_have_count(1)
+        draw_zone(page, .1, .3, .4, .4)
+        expect(page.locator(".zone .bx")).to_have_count(2)
+        page.locator(".zone .bx").last.click()
+    page.locator(".zone").get_by_role("button", name="Testo", exact=True).click()
+    page.fill(".zone .words", "<b>ciao</b>")
+    draw_zone(page, .1, .6, .6, .7)
+    expect(page.locator(".zone .bx span")).to_have_text("<b>ciao</b>")
+    page.click("#go")
+    with fitz.open("pdf", result(page)) as d:
+        assert [a.type[1] for a in d[0].annots()] == ["Highlight", "FreeText"]
+
+
+def test_fill_form(page):
+    fitz = pytest.importorskip("pymupdf")
+    from test_pdfpages import form
+    page.evaluate("location.hash = 'pdf=fill'")
+    page.set_input_files("#input", files(("m.pdf", form())))
+    page.get_by_label("nome", exact=True).fill("Zoë")
+    page.get_by_label("accetto", exact=True).check()
+    page.locator(".fields2 select").select_option("Milano")
+    page.click("#go")
+    with fitz.open("pdf", result(page)) as d:
+        got = {w.field_name: w.field_value for w in d[0].widgets()}
+    assert got["nome"] == "Zoë" and got["città"] == "Milano" and got["accetto"] not in ("Off", False)
+
+
+def test_drawn_signature_and_password(page):
+    fitz = pytest.importorskip("pymupdf")
+    page.evaluate("location.hash = 'pdf=sign'")
+    page.set_input_files("#input", files(("a.pdf", small_pdf("uno"))))
+    page.locator(".pad").scroll_into_view_if_needed()
+    r = page.locator(".pad").bounding_box()
+    page.mouse.move(r["x"] + 40, r["y"] + 40)
+    page.mouse.down()
+    page.mouse.move(r["x"] + 200, r["y"] + 90, steps=5)
+    page.mouse.up()
+    page.click("#go")
+    with fitz.open("pdf", result(page)) as d:
+        assert len(d[0].get_images()) == 1
+    page.evaluate("location.hash = 'pdf=protect'")
+    page.set_input_files("#input", files(("b.pdf", small_pdf("due"))))
+    page.fill("#opt-password", "uno due")
+    page.fill("#opt-password-2", "uno")
+    page.click("#go")
+    assert page.evaluate("document.querySelector('#opt-password-2').validationMessage") == "Le due password sono diverse"
+    page.fill("#opt-password-2", "uno due")
+    page.click("#go")
+    row = page.locator("#files .row", has_text="b-protetto.pdf")
+    expect(row.locator(".ok")).to_have_count(1, timeout=20000)
+    with page.expect_download() as dl:
+        row.locator(".dl").click()
+    with fitz.open(dl.value.path()) as d:
+        assert d.needs_pass and d.authenticate("uno due")
+
+
+@pytest.mark.parametrize("tool", ["sign", "stamp", "annotate", "resize", "protect", "fill", "nup"])
+def test_tools_fit_on_a_phone(browser, server, tool):
+    ctx = browser.new_context(locale="it-IT", viewport={"width": 360, "height": 740}, has_touch=True, is_mobile=True)
+    pg = ctx.new_page()
+    pg.goto(server + "/")
+    pg.wait_for_selector("#grid .tool")
+    pg.evaluate(f"location.hash = 'pdf={tool}'")
+    pg.set_input_files("#input", files(("a.pdf", small_pdf("uno"))))
+    expect(pg.locator("#go")).to_be_visible()
+    if tool == "annotate":
+        pg.click("#opt-marks")
+        expect(pg.locator(".zone .pg img")).to_be_visible()
+    assert pg.evaluate("document.documentElement.scrollWidth") <= 360
+    ctx.close()

@@ -177,15 +177,45 @@ class Api:
         return {"state": "error", "error": "tempo del test scaduto"}
 
 
+def form_pdf() -> bytes:
+    """Un PDF con un campo di testo «nome», scritto a mano: qui non serve nessuna libreria."""
+    objs = [b"<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[4 0 R]/DA(/Helv 12 Tf 0 g)/DR<</Font<</Helv 5 0 R>>>>>>>>",
+            b"<</Type/Pages/Kids[3 0 R]/Count 1>>", b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Annots[4 0 R]>>",
+            b"<</Type/Annot/Subtype/Widget/FT/Tx/T(nome)/F 4/P 3 0 R/Rect[20 150 200 170]/DA(/Helv 12 Tf 0 g)>>",
+            b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>"]
+    out, at = b"%PDF-1.7\n", []
+    for i, o in enumerate(objs, 1):
+        at.append(len(out))
+        out += b"%d 0 obj%sendobj\n" % (i, o)
+    table = b"".join(b"%010d 00000 n \n" % a for a in at)
+    return out + b"xref\n0 6\n0000000000 65535 f \n" + table + b"trailer<</Size 6/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n" % len(out)
+
+
 def pdf_cases(d: Path) -> list[tuple[str, dict, list[Path]]]:
     one, scan = d / "s.pdf", d / "scan.pdf"
     three = d / "tre.pdf"
     sh(d, "qpdf", "--empty", "--pages", "s.pdf", "s.pdf", "scan.pdf", "--", "tre.pdf")
+    locked, broken, form = d / "chiuso.pdf", d / "rotto.pdf", d / "modulo.pdf"
+    sh(d, "qpdf", "--encrypt", "prova", "prova", "256", "--", "tre.pdf", "chiuso.pdf")
+    data = three.read_bytes()
+    broken.write_bytes(data[:data.rindex(b"startxref")])  # senza la fine: molti lettori non lo aprono
+    form.write_bytes(form_pdf())
     return [("merge", {}, [one, scan]), ("split", {}, [three]), ("split", {"pages": "1-2, 3"}, [three]),
             ("extract", {"pages": "2-"}, [three]), ("remove", {"pages": "1"}, [three]),
             ("rotate", {"angle": "90", "pages": "1"}, [three]), ("compress", {"level": "high"}, [three]),
             ("ocr", {"lang": "ita+eng"}, [scan]), ("redact", {"areas": '[{"page": 1, "box": [0, 0, 1, 0.5]}]'}, [three]), ("compare", {}, [three, one]),
-            ("sign", {"image": d / "s.png"}, [three])]
+            ("sign", {"image": d / "s.png"}, [three]), ("sign", {"image": d / "s.png"}, [scan]),
+            ("merge", {}, [one, d / "s.jpg"]), ("split", {"every": "2"}, [three]), ("compress", {"level": "low", "gray": "true"}, [three]),
+            ("ocr", {"lang": "ita", "deskew": "true"}, [scan]), ("organize", {"order": "3, 1r90, 1"}, [three]),
+            ("protect", {"password": "prova"}, [three]), ("unlock", {"password": "prova"}, [locked]),
+            ("metadata", {"title": "Prova", "clean": "true"}, [three]),
+            ("stamp", {"numbers": "true", "watermark": "BOZZA", "header": "{file}", "logo": d / "s.png"}, [three]),
+            ("annotate", {"marks": '[{"page": 1, "type": "rect", "box": [0.1, 0.1, 0.4, 0.3]}, {"page": 2, "type": "text", "box": [0.1, 0.5, 0.6, 0.6], "text": "ciao"}]'}, [three]),
+            ("fill", {"values": '{"nome": "Prova"}', "flatten": "true"}, [form]),
+            ("resize", {"paper": "a5"}, [three]), ("resize", {"mode": "trim"}, [three]), ("nup", {"layout": "2"}, [three]),
+            ("nup", {"layout": "booklet"}, [three]), ("images", {"paper": "a4"}, [d / "s.png", d / "s.jpg"]),
+            ("scan", {"mode": "bw"}, [d / "s.jpg"]), ("extract_images", {}, [scan]), ("xournal", {}, [three]),
+            ("xournal", {"mode": "images"}, [three]), ("pdfa", {}, [three]), ("repair", {}, [broken])]
 
 
 def run_pdf_tools(api: Api, d: Path) -> tuple[int, list]:

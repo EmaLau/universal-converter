@@ -125,6 +125,20 @@ def cases() -> list[tuple]:
     ]
 
 
+def tool_cases() -> list[tuple]:
+    """(strumento PDF, nome, contenuto, opzioni): file rotti dati agli strumenti che leggono il PDF o le immagini."""
+    rnd, loop, huge = os.urandom(256 * 1024), pdf_page_loop(), pdf_huge_page()
+    out = []
+    for tool, opts in (("organize", {"order": "1"}), ("metadata", {"clean": "true"}), ("stamp", {"numbers": "true"}), ("resize", {}),
+                       ("nup", {}), ("fill", {"values": '{"a": "b"}'}), ("extract_images", {}), ("repair", {}), ("pdfa", {}),
+                       ("xournal", {"mode": "images", "dpi": "300"}), ("redact", {"words": "x"}), ("protect", {"password": "x"}),
+                       ("annotate", {"marks": '[{"page": 1, "type": "rect", "box": [0, 0, 1, 1]}]'})):
+        out += [(tool, "random.pdf", rnd, opts), (tool, "page-loop.pdf", loop, opts), (tool, "huge-page.pdf", huge, opts)]
+    for tool in ("images", "scan"):
+        out += [(tool, "random.jpg", rnd, {}), (tool, "bomb.png", png_header_bomb(), {}), (tool, "random.heic", rnd, {})]
+    return out
+
+
 class Client:
     def __init__(self, url: str, key: str):
         self.url, self.key = url.rstrip("/"), key
@@ -152,6 +166,13 @@ class Client:
                  'Content-Type: application/octet-stream\r\n\r\n').encode() + body + f"\r\n--{b}--\r\n".encode()
         return self.req("POST", "/api/jobs", parts, f"multipart/form-data; boundary={b}")
 
+    def submit_tool(self, name: str, body: bytes, tool: str, opts: dict):
+        b = uuid.uuid4().hex
+        extra = "".join(f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n' for k, v in opts.items())
+        parts = (f'{extra}--{b}\r\nContent-Disposition: form-data; name="files"; filename="{name}"\r\n'
+                 'Content-Type: application/octet-stream\r\n\r\n').encode() + body + f"\r\n--{b}--\r\n".encode()
+        return self.req("POST", f"/api/pdf/{tool}", parts, f"multipart/form-data; boundary={b}")
+
     def healthy(self) -> bool:
         try:
             return self.req("GET", "/healthz", timeout=15)[1].get("ok") is True
@@ -169,9 +190,11 @@ def main() -> int:
     if not c.healthy():
         print("Il server non risponde su", a.url)
         return 1
-    for name, body, target, *opts in cases():
+    work = [(n, t, lambda n=n, b=b, t=t, o=o: c.submit(n, b, t, o[0] if o else None)) for n, b, t, *o in cases()]
+    work += [(n, t, lambda n=n, b=b, t=t, o=o: c.submit_tool(n, b, t, o)) for t, n, b, o in tool_cases()]
+    for name, target, send in work:
         t0 = time.time()
-        code, job = c.submit(name, body, target, opts[0] if opts else None)
+        code, job = send()
         if code != 201:  # rifiutato subito (formato non supportato, conversione disattivata...): va bene
             print(f"ok   {name:22} -> {target:6} rifiutato ({code}): {str(job.get('detail', ''))[:80]}")
         else:
@@ -195,7 +218,7 @@ def main() -> int:
                 time.sleep(2)
                 if c.healthy():
                     break
-    print(f"\n{len(cases())} casi, {failures} problemi")
+    print(f"\n{len(work)} casi, {failures} problemi")
     return 1 if failures else 0
 
 

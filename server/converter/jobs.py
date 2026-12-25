@@ -358,24 +358,25 @@ class JobManager:
                 raise JobError(400, f"manca '{o['label']}'")
         if not tool.min_files <= len(uploads) <= tool.max_files:
             if tool.max_files == 1:
-                raise JobError(400, f"{tool.title}: carica un PDF alla volta")
-            raise JobError(400, f"{tool.title}: servono da {tool.min_files} a {tool.max_files} PDF")
+                raise JobError(400, f"{tool.title}: carica un file alla volta")
+            raise JobError(400, f"{tool.title}: servono da {tool.min_files} a {tool.max_files} file")
         names = [safe_filename(name) for _, name in uploads]
-        bad = [n for n in names if ext_of(n) != "pdf"]
+        bad = [n for n in names if ext_of(n) not in tool.accept]
         if bad:
-            raise JobError(400, f"{tool.title} accetta solo PDF: {bad[0]}")
+            kinds = "solo PDF" if tool.accept == ("pdf",) else "PDF e immagini" if "pdf" in tool.accept else "solo immagini"
+            raise JobError(400, f"{tool.title} accetta {kinds}: {bad[0]}")
         if len(self.jobs) >= self.settings.max_queue:
             raise JobError(503, "Troppi lavori in corso: riprova tra poco")
         budget = self._check_limits(key_id, limits)
         job_id = uuid.uuid4().hex
-        job = Job(id=job_id, dir=self.settings.jobs_dir / job_id, filename=names[0], src_ext="pdf",
-                  target="zip" if tool.name == "split" else "pdf", meta=meta[:2000], tool=tool, opts=opts, lang=lang,
+        job = Job(id=job_id, dir=self.settings.jobs_dir / job_id, filename=names[0], src_ext=ext_of(names[0]),
+                  target=tool.out, meta=meta[:2000], tool=tool, opts=opts, lang=lang,
                   key_id=key_id, callback_url=callback_url, names=names)
         job.dir.mkdir(parents=True)
         total = 0
         try:
             for i, (upload, _) in enumerate(uploads, 1):
-                path = job.dir / f"input-{i:03d}.pdf"
+                path = job.dir / f"input-{i:03d}.{ext_of(names[i - 1])}"
                 size = await self._save(upload, path, None if budget is None else budget - total)
                 if size == 0:
                     raise JobError(400, f"File vuoto: {names[i - 1]}")

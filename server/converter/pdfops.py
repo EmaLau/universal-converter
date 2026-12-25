@@ -1,4 +1,4 @@
-"""Strumenti PDF presi da Plico: oscuramento, firma, confronto, informazioni e miniature.
+"""Strumenti PDF presi da Plico: oscuramento, firma, confronto, password, moduli, annotazioni, pagine, scansioni.
 
 Gira sempre in un processo separato, con il limite di memoria di runner.py: un PDF che esaurisce la memoria ferma
 solo il suo lavoro.
@@ -17,13 +17,20 @@ partono da 1.
 from __future__ import annotations
 
 import base64
+import contextlib
 import difflib
+import gzip
 import io
 import json
 import math
 import re
+import secrets
+import shutil
 import sys
+import time
+import zipfile
 from pathlib import Path
+from xml.sax.saxutils import escape, quoteattr
 
 import pymupdf as fitz
 
@@ -69,6 +76,20 @@ def frac_rect(page: fitz.Page, box) -> fitz.Rect:
     w, h = page.rect.width, page.rect.height
     r = fitz.Rect(min(x0, x1) * w, min(y0, y1) * h, max(x0, x1) * w, max(y0, y1) * h)
     return r * page.derotation_matrix
+
+
+def frac_point(page: fitz.Page, pt) -> fitz.Point:
+    return fitz.Point(pt[0] * page.rect.width, pt[1] * page.rect.height) * page.derotation_matrix
+
+
+def hex_color(text: str) -> tuple[float, float, float]:
+    return tuple(int(text.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4))
+
+
+def zip_files(files: list[Path], out: str | Path) -> None:
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in files:
+            z.write(f, f.name)
 
 
 def check_areas(doc: fitz.Document, areas: list[dict]) -> None:
@@ -279,7 +300,506 @@ def compare(inputs: list[str], out: str, opts: dict) -> dict:
     return {"pages_changed": len(changed)}
 
 
-OPS = {"info": info, "thumbs": thumbs, "sign": sign, "redact": redact, "compare": compare}
+# ------------------------------------------------------------------------------------------- immagini in PDF
+def pillow_rgb(path: str | Path):
+    """Immagine RGB con Pillow, dritta secondo l'EXIF (anche HEIC, se c'e' pi_heif)."""
+    from PIL import Image, ImageOps
+    with contextlib.suppress(ImportError):
+        import pi_heif
+        pi_heif.register_heif_opener()
+    try:
+        with Image.open(path) as im:
+            return ImageOps.exif_transpose(im).convert("RGB")
+    except MemoryError:
+        raise
+    except Exception:
+        raise OpError(f"immagine non leggibile: {Path(path).name}") from None
+
+
+def image_doc(path: str | Path, paper: str = "fit", margin: float = 0) -> fitz.Document:
+    """Un'immagine -> PDF di una pagina, grande come l'immagine oppure A4 o Letter."""
+    from PIL import Image
+    turned = True
+    with contextlib.suppress(Exception), Image.open(path) as im:
+        turned = im.getexif().get(0x0112, 1) != 1
+    try:
+        if turned:  # girata dall'EXIF, oppure un formato che Pillow apre solo con un modulo in piu' (HEIC)
+            raise ValueError
+        with fitz.open(path) as img:
+            data = img.convert_to_pdf()
+        src = fitz.open("pdf", data)
+        if not src.page_count:
+            raise ValueError
+    except Exception as e:
+        if is_memory_error(e):
+            raise
+        buf = io.BytesIO()
+        pillow_rgb(path).save(buf, "JPEG", quality=92)
+        with fitz.open("jpg", buf.getvalue()) as img:
+            src = fitz.open("pdf", img.convert_to_pdf())
+    if paper == "fit" and not margin:
+        return src
+    r = src[0].rect
+    if paper == "fit":
+        w, h = r.width + 2 * margin, r.height + 2 * margin
+    else:
+        w, h = fitz.paper_size(paper)
+        if r.width > r.height:
+            w, h = h, w
+    out = fitz.open()
+    out.new_page(width=w, height=h).show_pdf_page(fitz.Rect(margin, margin, w - margin, h - margin), src, 0)
+    src.close()
+    return out
+
+
+def is_pdf(path: str) -> bool:
+    return Path(path).suffix.lower() == ".pdf"
+
+
+def images(inputs: list[str], out: str, opts: dict) -> dict:
+    """Immagini (e PDF) in un solo PDF, una pagina per immagine."""
+    with fitz.open() as doc:
+        for p in inputs:
+            with open_pdf(p) if is_pdf(p) else image_doc(p, opts["paper"], opts["margin"] * MM) as src:
+                doc.insert_pdf(src)
+        doc.save(out, garbage=3, deflate=True)
+        return {"pages": doc.page_count}
+
+
+def prepare_merge(inputs: list[str], out: str, opts: dict) -> dict:
+    """Per Unisci: le immagini diventano PDF; di ogni file servono pagine e segnalibri, che qpdf non riporta."""
+    rows = []
+    for n, p in enumerate(inputs, 1):
+        if is_pdf(p):
+            with open_pdf(p) as d:
+                rows.append({"path": p, "pages": d.page_count, "toc": d.get_toc()})
+        else:
+            dest = f"{out}.{n}.pdf"
+            with image_doc(p) as d:
+                d.save(dest, garbage=3, deflate=True)
+                rows.append({"path": dest, "pages": d.page_count, "toc": []})
+    return {"files": rows}
+
+
+def bookmarks(inputs: list[str], out: str, opts: dict) -> dict:
+    """Scrive i segnalibri ``toc`` ([livello, titolo, pagina])."""
+    with open_pdf(inputs[0]) as doc:
+        toc, last = [], 0
+        for level, title, page in opts["toc"]:
+            last = min(max(1, level), last + 1)  # un livello non puo' saltarne altri
+            toc.append([last, title, page])
+        doc.set_toc(toc)
+        doc.save(out)
+    return {}
+
+
+# ------------------------------------------------------------------------------------ password e metadati
+def _pikepdf(path: str, password: str = ""):
+    import pikepdf
+    try:
+        return pikepdf.open(path, password=password)
+    except pikepdf.PasswordError:
+        raise OpError("password sbagliata" if password else "il PDF e' protetto da password: togli prima la password") from None
+    except MemoryError:
+        raise
+    except Exception:
+        raise OpError("PDF danneggiato o non leggibile") from None
+
+
+def protect(inputs: list[str], out: str, opts: dict) -> dict:
+    """AES-256. Senza ``owner`` la password di proprietario e' casuale: i divieti valgono anche per chi apre il file."""
+    import pikepdf
+    edit = opts["allow_edit"]
+    allow = pikepdf.Permissions(print_lowres=opts["allow_print"], print_highres=opts["allow_print"], extract=opts["allow_copy"],
+                                accessibility=True, modify_other=edit, modify_annotation=edit, modify_form=edit,
+                                modify_assembly=edit)
+    with _pikepdf(inputs[0]) as pdf:
+        pdf.save(out, encryption=pikepdf.Encryption(user=opts["password"], owner=opts["owner"] or secrets.token_urlsafe(24),
+                                                    R=6, allow=allow))
+    return {}
+
+
+def unlock(inputs: list[str], out: str, opts: dict) -> dict:
+    with _pikepdf(inputs[0], opts["password"]) as pdf:
+        pdf.save(out)  # senza encryption= salva in chiaro
+    return {}
+
+
+META_KEYS = ("title", "author", "subject", "keywords", "creator", "producer")
+
+
+def metadata(inputs: list[str], out: str, opts: dict) -> dict:
+    """``clean`` toglie metadati, XMP, JavaScript, allegati e testo nascosto; i campi scritti sostituiscono i vecchi."""
+    with open_pdf(inputs[0]) as doc:
+        if opts["clean"]:
+            doc.scrub(attached_files=True, clean_pages=True, embedded_files=True, hidden_text=True, javascript=True,
+                      metadata=True, redactions=True, redact_images=0, remove_links=False, reset_fields=False,
+                      reset_responses=True, thumbnails=True, xml_metadata=True)
+        old = {} if opts["clean"] else doc.metadata or {}
+        doc.set_metadata({k: opts.get(k) or old.get(k) or "" for k in META_KEYS})
+        if opts["clean"]:
+            doc.del_xml_metadata()
+        doc.save(out, garbage=4, deflate=True, clean=True)
+    return {}
+
+
+# --------------------------------------------------------------------------------- numeri, filigrana, testi
+def _write(page, font, x, y, text, size, color=(0.15, 0.15, 0.15), opacity=1.0, angle=0, center=None):
+    """Testo nelle coordinate "come si vede", anche sulle pagine ruotate."""
+    derot = page.derotation_matrix
+    p = fitz.Point(x, y) * derot
+    tw = fitz.TextWriter(page.rect)
+    tw.append(p, text, font=font, fontsize=size)
+    pivot = (fitz.Point(*center) * derot) if center else p
+    tw.write_text(page, color=color, opacity=opacity, morph=(pivot, fitz.Matrix(page.rotation + angle)))
+
+
+def _logo(path: str, opacity: float) -> bytes:
+    from PIL import Image
+    try:
+        with Image.open(path) as im:
+            im = im.convert("RGBA")
+    except MemoryError:
+        raise
+    except Exception:
+        raise OpError("immagine della filigrana non leggibile") from None
+    if opacity < 1:
+        im.putalpha(im.getchannel("A").point(lambda v: int(v * opacity)))
+    buf = io.BytesIO()
+    im.save(buf, "PNG")
+    return buf.getvalue()
+
+
+def stamp(inputs: list[str], out: str, opts: dict) -> dict:
+    font, m, o = text_font(), 28, opts
+    logo = _logo(o["logo"], o["wm_opacity"] / 100) if o.get("logo") else None
+    first = 1 if o["num_skip_first"] else 0
+    with open_pdf(inputs[0]) as doc:
+        total = doc.page_count
+        last = total + o["num_start"] - 1 - first
+        fill = {"{tot}": str(total), "{date}": time.strftime("%d/%m/%Y"), "{file}": o.get("name", "")}
+        for i, page in enumerate(doc):
+            page.wrap_contents()
+            w, h = page.rect.width, page.rect.height
+            if o["numbers"] and i >= first:
+                text = o["num_format"].replace("{n}", str(o["num_start"] + i - first)).replace("{tot}", str(last))
+                size, tw = o["num_size"], font.text_length(text, o["num_size"])
+                vert, horiz = o["num_position"].split("-")
+                x = {"left": m, "center": (w - tw) / 2, "right": w - m - tw}[horiz]
+                _write(page, font, x, m + size if vert == "top" else h - m, text, size)
+            for text, y in ((o["header"], m * 0.75 + 9), (o["footer"], h - m * 0.75)):
+                if text:
+                    text = text.replace("{n}", str(i + 1))
+                    for k, v in fill.items():
+                        text = text.replace(k, v)
+                    _write(page, font, (w - font.text_length(text, 9)) / 2, y, text, 9, color=(0.3, 0.3, 0.3))
+            if o["watermark"]:
+                size, c = o["wm_size"], (w / 2, h / 2)
+                _write(page, font, c[0] - font.text_length(o["watermark"], size) / 2, c[1] + size * 0.35, o["watermark"], size,
+                       color=hex_color(o["wm_color"]), opacity=o["wm_opacity"] / 100, angle=o["wm_angle"], center=c)
+            if logo:
+                k = 0.5 - o["logo_scale"] / 200
+                page.insert_image(frac_rect(page, (k, k, 1 - k, 1 - k)), stream=logo, keep_proportion=True,
+                                  rotate=-page.rotation % 360)
+        doc.save(out, garbage=3, deflate=True)
+    return {"pages": total}
+
+
+# ------------------------------------------------------------------------- formato, margini, pagine per foglio
+MM = 72 / 25.4
+
+
+def _content_box(page: fitz.Page) -> fitz.Rect | None:
+    """Rettangolo che contiene tutto cio' che non e' bianco (nelle coordinate "come si vede")."""
+    from PIL import Image
+    zoom = 1 if max(page.rect.width, page.rect.height) < 2000 else 0.3
+    pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), colorspace=fitz.csGRAY, alpha=False)
+    box = Image.frombytes("L", (pix.width, pix.height), pix.samples).point(lambda v: 255 if v < 245 else 0).getbbox()
+    return fitz.Rect(*(v / zoom for v in box)) if box else None
+
+
+def resize(inputs: list[str], out: str, opts: dict) -> dict:
+    """resize: tutte le pagine nel formato scelto; crop: toglie margini fissi; trim: ritaglio automatico."""
+    mode, pad = opts["mode"], opts["margin"] * MM
+    with open_pdf(inputs[0]) as doc:
+        if mode == "resize":
+            W, H = fitz.paper_size(opts["paper"])
+            with fitz.open() as new:
+                for page in doc:
+                    r = page.rect
+                    land = r.width > r.height if opts["orientation"] == "auto" else opts["orientation"] == "landscape"
+                    w, h = (H, W) if land else (W, H)
+                    dest = new.new_page(width=w, height=h)
+                    if page.get_contents():  # una pagina vuota non si puo' ricopiare: resta bianca
+                        dest.show_pdf_page(fitz.Rect(pad, pad, w - pad, h - pad), doc, page.number)
+                new.save(out, garbage=3, deflate=True)
+            return {"pages": doc.page_count}
+        for page in doc:
+            r = page.rect
+            if mode == "crop":
+                box = fitz.Rect(opts["left"] * MM, opts["top"] * MM, r.width - opts["right"] * MM, r.height - opts["bottom"] * MM)
+            else:
+                found = _content_box(page)
+                if not found:
+                    continue
+                # mai sotto i 36 punti: alcuni programmi rifiutano le pagine piu' piccole
+                px, py = max(pad, (36 - found.width) / 2), max(pad, (36 - found.height) / 2)
+                box = fitz.Rect(found.x0 - px, found.y0 - py, found.x1 + px, found.y1 + py) & r
+            if mode == "crop" and (box.width < 36 or box.height < 36):
+                raise OpError(f"i margini sono troppo grandi per la pagina {page.number + 1}")
+            # cropbox si esprime rispetto alla pagina intera, page.rect rispetto a quella gia' ritagliata
+            crop, origin = box * page.derotation_matrix, page.cropbox_position
+            page.set_cropbox(fitz.Rect(crop.x0 + origin.x, crop.y0 + origin.y, crop.x1 + origin.x, crop.y1 + origin.y) & page.mediabox)
+        doc.save(out, garbage=3, deflate=True)
+        return {"pages": doc.page_count}
+
+
+GRIDS = {2: (2, 1), 4: (2, 2), 6: (3, 2), 8: (4, 2), 9: (3, 3), 16: (4, 4)}
+
+
+def nup(inputs: list[str], out: str, opts: dict) -> dict:
+    """Piu' pagine per foglio, oppure un opuscolo da stampare fronte-retro e piegare a meta'."""
+    W, H = fitz.paper_size(opts["paper"])
+    gap = opts["gap"] * MM
+    with open_pdf(inputs[0]) as doc, fitz.open() as new:
+        total = doc.page_count
+        if opts["layout"] == "booklet":
+            k, cols, rows = math.ceil(total / 4) * 4, 2, 1
+            order = [i for s in range(k // 4) for i in (k - 1 - 2 * s, 2 * s, 2 * s + 1, k - 2 - 2 * s)]
+        else:
+            (cols, rows), order = GRIDS[int(opts["layout"])], list(range(total))
+        w, h = (H, W) if cols > rows else (W, H)
+        cw, ch = w / cols, h / rows
+        for start in range(0, len(order), cols * rows):
+            sheet = new.new_page(width=w, height=h)
+            for slot, i in enumerate(order[start:start + cols * rows]):
+                if i < total and doc[i].get_contents():
+                    c, r = slot % cols, slot // cols
+                    sheet.show_pdf_page(fitz.Rect(c * cw + gap, r * ch + gap, (c + 1) * cw - gap, (r + 1) * ch - gap), doc, i)
+        new.save(out, garbage=3, deflate=True)
+        return {"sheets": new.page_count}
+
+
+# ------------------------------------------------------------------------------------- moduli e annotazioni
+CHECKS = (fitz.PDF_WIDGET_TYPE_CHECKBOX, fitz.PDF_WIDGET_TYPE_RADIOBUTTON)
+
+
+def fields(inputs: list[str], out: str, opts: dict) -> dict:
+    with open_pdf(inputs[0]) as doc:
+        return {"fields": [{"name": w.field_name, "label": w.field_label or w.field_name, "type": w.field_type_string,
+                            "value": w.field_value, "options": [c[1] if isinstance(c, (list, tuple)) else c for c in w.choice_values or []],
+                            "page": page.number + 1, "on": w.on_state() if w.field_type in CHECKS else None}
+                           for page in doc for w in page.widgets()]}
+
+
+def fill(inputs: list[str], out: str, opts: dict) -> dict:
+    values, count = opts["values"], 0
+    with open_pdf(inputs[0]) as doc:
+        for page in doc:
+            for w in page.widgets():
+                if w.field_name not in values:
+                    continue
+                v = values[w.field_name]
+                if w.field_type in CHECKS:
+                    on = w.on_state()
+                    w.field_value = on if v is True or v == on or str(v).lower() in ("true", "1", "on", "yes", "si") else "Off"
+                else:
+                    w.field_value = str(v)
+                w.update()
+                count += 1
+        if not count:
+            raise OpError("nel PDF non ci sono campi con questi nomi")
+        if opts["flatten"]:
+            doc.bake(annots=False, widgets=True)
+        doc.save(out, garbage=3, deflate=True)
+    return {"filled": count}
+
+
+def annotate(inputs: list[str], out: str, opts: dict) -> dict:
+    with open_pdf(inputs[0]) as doc:
+        check_areas(doc, opts["marks"])
+        for it in opts["marks"]:
+            page, kind, color = doc[(it["page"] or doc.page_count) - 1], it["type"], hex_color(it["color"])
+            if kind == "highlight":
+                r = frac_rect(page, it["box"])
+                words = [fitz.Rect(w[:4]) for w in page.get_text("words") if fitz.Rect(w[:4]).intersects(r)]
+                a = page.add_highlight_annot([w.quad for w in words] if words else r.quad)
+            elif kind == "rect":
+                a = page.add_rect_annot(frac_rect(page, it["box"]))
+            elif kind == "text":
+                a = page.add_freetext_annot(frac_rect(page, it["box"]), it["text"], fontsize=12, text_color=color,
+                                            fontname="helv", rotate=page.rotation)
+            elif kind == "note":
+                a = page.add_text_annot(frac_point(page, it["points"][0]), it["text"])
+            elif kind == "arrow":
+                a = page.add_line_annot(frac_point(page, it["points"][0]), frac_point(page, it["points"][-1]))
+                a.set_line_ends(fitz.PDF_ANNOT_LE_NONE, fitz.PDF_ANNOT_LE_OPEN_ARROW)
+            else:
+                a = page.add_ink_annot([[tuple(frac_point(page, p)) for p in it["points"]]])
+            if kind in ("rect", "arrow", "ink"):
+                a.set_border(width=2)
+            if kind != "text":
+                a.set_colors(stroke=color)
+            a.update()
+        if opts["flatten"]:
+            doc.bake(annots=True, widgets=False)
+        doc.save(out, garbage=3, deflate=True)
+    return {"marks": len(opts["marks"])}
+
+
+# --------------------------------------------------------------------------------------- immagini, Xournal++
+def extract_images(inputs: list[str], out: str, opts: dict) -> dict:
+    """Le immagini originali del PDF, in uno ZIP; quelle sotto i 32 pixel (righe, punti) si saltano."""
+    seen, files, tmp = set(), [], Path(f"{out}.d")
+    tmp.mkdir()
+    with open_pdf(inputs[0]) as doc:
+        for page in doc:
+            for img in page.get_images(full=True):
+                if img[0] in seen:
+                    continue
+                seen.add(img[0])
+                try:
+                    data = doc.extract_image(img[0])
+                except Exception as e:
+                    if is_memory_error(e):
+                        raise
+                    continue
+                if not data or min(data["width"], data["height"]) < 32:
+                    continue
+                base = tmp / f"{opts['name']}-p{page.number + 1:03d}-{len(files) + 1:03d}"
+                if data["ext"] in ("png", "jpeg", "jpg"):
+                    dest = base.with_name(base.name + (".png" if data["ext"] == "png" else ".jpg"))
+                    dest.write_bytes(data["image"])
+                else:
+                    pix = fitz.Pixmap(doc, img[0])
+                    dest = base.with_name(base.name + ".png")
+                    (fitz.Pixmap(fitz.csRGB, pix) if pix.n - pix.alpha >= 4 else pix).save(dest)
+                files.append(dest)
+    if not files:
+        raise OpError("nel PDF non ci sono immagini da estrarre")
+    zip_files(files, out)
+    shutil.rmtree(tmp)
+    return {"images": len(files)}
+
+
+def xournal(inputs: list[str], out: str, opts: dict) -> dict:
+    """pdf: ZIP con il .xopp e il PDF come sfondo, da tenere insieme; images: un solo .xopp con le pagine come immagini."""
+    base, pages = opts["name"], opts["mode"] == "images"
+    tmp = Path(f"{out}.d")
+    tmp.mkdir()
+    xopp, reduced = Path(out) if pages else tmp / f"{base}.xopp", 0
+    with open_pdf(inputs[0]) as doc, open(xopp, "wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw, compresslevel=6, mtime=0) as z:
+        def add(text):
+            z.write(text.encode("utf-8"))
+        add('<?xml version="1.0" standalone="no"?>\n<xournal creator="Universal Converter" fileversion="4">\n'
+            f"<title>{escape(base)}</title>\n")
+        for page in doc:
+            size = f'width="{page.rect.width:.2f}" height="{page.rect.height:.2f}"'
+            if pages:
+                dpi = safe_dpi(page, opts["dpi"])
+                reduced += dpi < opts["dpi"]
+                png = page.get_pixmap(dpi=int(dpi), alpha=False).tobytes("png")
+                add(f'<page {size}><background type="solid" color="#ffffffff" style="plain"/><layer name="PDF"><image left="0" '
+                    f'top="0" right="{page.rect.width:.2f}" bottom="{page.rect.height:.2f}">')
+                add(base64.b64encode(png).decode())
+                add('</image></layer><layer name="Note"/></page>\n')
+            else:  # il nome del PDF e' relativo: Xournal++ lo cerca nella cartella del .xopp
+                src = f'domain="absolute" filename={quoteattr(base + ".pdf")} ' if page.number == 0 else ""
+                add(f'<page {size}><background type="pdf" {src}pageno="{page.number + 1}"/><layer/></page>\n')
+        add("</xournal>\n")
+    if not pages:
+        shutil.copyfile(inputs[0], tmp / f"{base}.pdf")
+        zip_files([xopp, tmp / f"{base}.pdf"], out)
+    shutil.rmtree(tmp)
+    return {"reduced": reduced}
+
+
+# ------------------------------------------------------------------------------------ scansioni, riparazione
+def _scan_image(path: str, mode: str) -> tuple[bytes, bool]:
+    """Cerca il foglio nella foto e lo raddrizza: (JPEG, trovato)."""
+    import cv2
+    import numpy as np
+    img = cv2.imdecode(np.frombuffer(Path(path).read_bytes(), np.uint8), cv2.IMREAD_COLOR)
+    if img is None:  # HEIC e altri formati: passiamo da Pillow
+        img = cv2.cvtColor(np.array(pillow_rgb(path)), cv2.COLOR_RGB2BGR)
+    h, w = img.shape[:2]
+    scale = min(1, 1000 / max(h, w))
+    small = cv2.resize(img, (max(1, int(w * scale)), max(1, int(h * scale)))) if scale < 1 else img
+    gray = cv2.GaussianBlur(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), (5, 5), 0)
+    edges = cv2.dilate(cv2.Canny(gray, 50, 150), np.ones((3, 3), np.uint8))
+    contours, _ = cv2.findContours(edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    quad = None
+    for c in sorted(contours, key=cv2.contourArea, reverse=True)[:8]:
+        approx = cv2.approxPolyDP(c, 0.02 * cv2.arcLength(c, True), True)
+        if len(approx) == 4 and cv2.contourArea(approx) > 0.25 * small.shape[0] * small.shape[1]:
+            quad = approx.reshape(4, 2).astype("float32") / scale
+            break
+    if quad is not None:  # angoli in ordine: alto a sinistra, alto a destra, basso a destra, basso a sinistra
+        s, d = quad.sum(1), np.diff(quad, axis=1).ravel()
+        tl, br, tr, bl = quad[np.argmin(s)], quad[np.argmax(s)], quad[np.argmin(d)], quad[np.argmax(d)]
+        W = max(1, int(max(np.linalg.norm(br - bl), np.linalg.norm(tr - tl))))
+        H = max(1, int(max(np.linalg.norm(tr - br), np.linalg.norm(tl - bl))))
+        M = cv2.getPerspectiveTransform(np.array([tl, tr, br, bl]), np.array([[0, 0], [W, 0], [W, H], [0, H]], "float32"))
+        img = cv2.warpPerspective(img, M, (W, H))
+    if mode != "color":
+        img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    if mode == "bw":
+        img = cv2.adaptiveThreshold(img, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 31, 15)
+    return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes(), quad is not None
+
+
+def scan(inputs: list[str], out: str, opts: dict) -> dict:
+    found = 0
+    with fitz.open() as doc:
+        for p in inputs:
+            jpg, ok = _scan_image(p, opts["mode"])
+            found += ok
+            with fitz.open("jpg", jpg) as im:
+                r = im[0].rect
+            if opts["paper"] == "fit":
+                doc.new_page(width=r.width, height=r.height).insert_image(fitz.Rect(0, 0, r.width, r.height), stream=jpg)
+            else:
+                w, h = fitz.paper_size(opts["paper"])
+                if r.width > r.height:
+                    w, h = h, w
+                doc.new_page(width=w, height=h).insert_image(fitz.Rect(14, 14, w - 14, h - 14), stream=jpg, keep_proportion=True)
+        doc.save(out, garbage=3, deflate=True)
+        return {"pages": doc.page_count, "straightened": found}
+
+
+def repair(inputs: list[str], out: str, opts: dict) -> dict:
+    """Prima qpdf (dentro pikepdf), poi MuPDF; {"method": ""} = nessuno dei due ci riesce."""
+    import pikepdf
+    try:
+        with pikepdf.open(inputs[0], attempt_recovery=True) as pdf:
+            if len(pdf.pages):
+                pdf.save(out)
+                return {"method": "qpdf"}
+    except pikepdf.PasswordError:
+        raise OpError("il PDF e' protetto da password: togli prima la password") from None
+    except MemoryError:
+        raise
+    except Exception:
+        pass
+    try:
+        with fitz.open(inputs[0], filetype="pdf") as doc:
+            if doc.page_count:
+                doc.save(out, garbage=4, deflate=True, clean=True)
+                return {"method": "mupdf"}
+    except Exception as e:
+        if is_memory_error(e):
+            raise
+    return {"method": ""}
+
+
+def has_content(inputs: list[str], out: str, opts: dict) -> dict:
+    """Ghostscript produce una pagina bianca anche da un file illeggibile: ci deve essere qualcosa."""
+    with open_pdf(inputs[0]) as doc:
+        return {"content": any(p.get_text().strip() or p.get_images() or p.get_drawings() for p in doc)}
+
+
+OPS = {f.__name__: f for f in (info, thumbs, sign, redact, compare, images, prepare_merge, bookmarks, protect, unlock, metadata,
+                               stamp, resize, nup, fields, fill, annotate, extract_images, xournal, scan, repair, has_content)}
 
 
 def main() -> int:

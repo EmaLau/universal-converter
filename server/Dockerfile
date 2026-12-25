@@ -23,7 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       fonts-liberation fonts-dejavu-core fonts-crosextra-carlito fonts-crosextra-caladea fonts-noto-core \
       fonts-urw-base35 fonts-adf-gillius fonts-ebgaramond fonts-open-sans graphviz \
       ca-certificates tini \
-    && pip3 install --no-cache-dir --break-system-packages pymupdf==2.2 opencv-python-headless==5.1.0.95 pdf2docx==0.5.8 python-pptx==1.0.2 readability-lxml==0.9 extract-msg==0.58.2 python-multipart==0.0.37 pillow==13.0.0 \
+    && pip3 install --no-cache-dir --break-system-packages pymupdf==2.2 opencv-python-headless==5.1.0.95 pdf2docx==0.5.8 python-pptx==1.0.2 readability-lxml==0.9 extract-msg==0.58.2 python-multipart==0.0.37 pillow==13.0.0 pi-heif==1.4.0 \
     && pip3 install --no-cache-dir --no-deps --target /opt/pdfops pymupdf==1.26.5 \
     && rm -rf /var/lib/apt/lists/* /root/.cache
 
