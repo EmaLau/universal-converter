@@ -2,7 +2,7 @@
 
 Where Universal Converter is going. Released changes are in [CHANGELOG.md](CHANGELOG.md); ideas and requests are welcome as [issues](https://github.com/EmaLau/universal-converter/issues/new/choose).
 
-**Current version:** 2.8.1 (December 2026): ~200 formats, PDF tools with OCR, API keys, ready-made Docker image, Nextcloud app, web interface in English and Italian, image for amd64 and arm64, conversion options and presets, previews, installable app, PDF slides to PowerPoint, PDF tables, web pages as articles, transcription, batch conversions, automatic OCR, substitute fonts, subtitles, email and Graphviz.
+**Current version:** 3.0.0 (December 2026): ~200 formats, 25 PDF tools with OCR, chains and a magic folder, API keys, ready-made Docker image, Nextcloud app, web interface in English and Italian, image for amd64 and arm64, conversion options and presets, previews, installable app, PDF slides to PowerPoint, PDF tables, web pages as articles, transcription, batch conversions, automatic OCR, substitute fonts, subtitles, email and Graphviz.
 
 ## 2.2 — an English interface
 
@@ -56,7 +56,7 @@ The advanced PDF tools lived in the sister project [Plico](https://github.com/Em
 - [x] Jobs that **survive a restart**, memory limit for Python converters, web page tests in a real browser, live
   Whisper test in CI.
 
-## 3.0.0 — one service for formats and PDF
+## 3.0.0 — one service for formats and PDF ✅
 
 Plico becomes part of Universal Converter: one service, one Nextcloud app, one set of API keys.
 
@@ -65,7 +65,7 @@ Plico becomes part of Universal Converter: one service, one Nextcloud app, one s
 - [x] **One Nextcloud app** with *Convert to…* and *PDF tools*.
 - [x] **"PDF only" image**, less than half the size.
 - [x] **Compatibility for one version**: Plico's old API addresses, keys and chains.
-- [ ] A few days of real use, and the signature and annotations tried on a phone, before the release.
+- [ ] Signature and annotations tried with a finger on more phones.
 
 ## Next
 

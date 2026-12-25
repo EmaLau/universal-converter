@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.0.0] - 2026-12-26
 
 ### Added
 - **Three PDF tools from the sister project Plico**: *redact* really removes words, personal data (email, phone, IBAN,
@@ -34,6 +34,8 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 - Slightly damaged PDFs that qpdf can read with a warning no longer make merge, split, extract, remove and rotate fail.
 - PDF → JPG and PNG: huge pages (posters, technical drawings) no longer give an empty image; the resolution is lowered for those pages.
+
+- `/admin` on a phone: long menus in the saved chains no longer go past the screen.
 
 ### Removed
 - `PLICO_URL`, the *More PDF tools in Plico* card and *Open in Plico*: those tools are here now. In `GET /api/formats`,
@@ -308,6 +310,7 @@ First public release: about 200 formats and more than 3,000 combinations with ch
 JSON API, Nextcloud app "Converti in" and automatic PDFs for Nextcloud.
 
 [Unreleased]: https://github.com/EmaLau/universal-converter/compare/v2.8.1...HEAD
+[3.0.0]: https://github.com/EmaLau/universal-converter/compare/v2.8.1...v3.0.0
 [2.8.1]: https://github.com/EmaLau/universal-converter/compare/v2.8.0...v2.8.1
 [2.8.0]: https://github.com/EmaLau/universal-converter/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/EmaLau/universal-converter/compare/v2.6.3...v2.7.0
