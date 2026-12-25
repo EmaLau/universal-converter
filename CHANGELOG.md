@@ -10,12 +10,20 @@ All notable changes to this project are documented here. The format follows
   Italian tax code, card numbers) and areas drawn on the page; *sign* puts the image of a signature on the page;
   *compare* shows the differences between two versions. They run in separate processes with a memory limit: a job that
   uses too much memory ends with an error and does not stop the others.
+- **15 more PDF tools from Plico**: organize pages on their thumbnails, size and margins, several pages per sheet and
+  booklets, page numbers and watermark, annotations, forms, protect, unlock, metadata, repair, images to PDF (HEIC too),
+  scanner, extract images, Xournal++ and PDF/A. *Sign* also accepts a signature drawn by hand.
+- *Merge* accepts images and keeps the bookmarks; *split* every N pages; *compress* in greyscale; *OCR* straightens
+  crooked pages.
+- `POST /api/pdf/fields`: the fields of a PDF form.
 - `POST /api/pdf/info` and `POST /api/pdf/thumbs`: information and page thumbnails at once, outside the queue.
 - New kinds of options for the PDF tools: text, numbers, areas drawn on the page and a second file.
-- **Private files**: the results of redact and sign are deleted after the first download, or after one hour; their
+- **Private files**: the results of redact, sign, protect, unlock and fill are deleted after the first download, or after one hour; their
   options are never written to disk.
 
 ### Changed
+- The home page has two parts, *PDF tools* and *Convert*, and the PDF tools are in four groups.
+- *Compress*, low level: 220 DPI images, smaller than before.
 - The new PDF tools use their own copy of PyMuPDF 1.26.5: with 2.2 the words left on a
   line after a redaction could move.
 

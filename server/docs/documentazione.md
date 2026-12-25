@@ -21,7 +21,7 @@ Il progetto ha tre parti indipendenti:
 - circa **200 estensioni** in ingresso;
 - oltre **3.000 combinazioni** sorgente → destinazione;
 - **17 programmi** (LibreOffice, FFmpeg, ImageMagick, Pandoc, Calibre, Poppler, Ghostscript, qpdf, OCRmyPDF con Tesseract, librsvg, LibRaw, img2pdf, pdf2docx, libarchive, 7-Zip, Xournal++, fontTools) più conversioni scritte in Python per i dati;
-- **10 strumenti PDF**: unire, dividere, estrarre pagine, togliere pagine, ruotare, comprimere, OCR, oscurare, firmare, confrontare;
+- **25 strumenti PDF**: pagine (unire, dividere, riordinare, formato, più pagine per foglio…), modifica (firma, annotazioni, moduli, filigrana), sicurezza (oscurare, password, metadati, confronto, riparazione), scanner, OCR e PDF/A;
 - un autotest che prova davvero ogni combinazione dei file di esempio (oltre 300 conversioni).
 
 # Formati supportati
@@ -273,24 +273,39 @@ L'installazione e la condivisione richiedono **HTTPS** (o `localhost`): i browse
 
 ## Strumenti PDF
 
-Il filtro **PDF** mostra gli strumenti per i PDF. Funzionano come le conversioni (trascini i file, premi il pulsante, scarichi), ma al posto del formato di arrivo hanno delle opzioni:
+La parte **Strumenti PDF** della pagina iniziale li raccoglie in quattro gruppi: Pagine, Modifica, Sicurezza, Da e verso PDF. Funzionano come le conversioni (trascini i file, premi il pulsante, scarichi), ma al posto del formato di arrivo hanno delle opzioni:
 
 | Strumento | Cosa fa | Opzioni |
 |---|---|---|
-| **Unisci PDF** | Più PDF in uno solo, nell'ordine mostrato: le frecce lo cambiano | — |
-| **Dividi PDF** | Un PDF per pagina, oppure uno per intervallo; il risultato è uno ZIP | Intervalli, es. `1-3, 4-6, 7-` (vuoto = un file per pagina) |
+| **Unisci PDF** | Più PDF e immagini in un solo PDF, nell'ordine mostrato: le frecce lo cambiano. I segnalibri dei documenti restano | Un segnalibro per ogni file (attivo di base) |
+| **Dividi PDF** | Un PDF per pagina, oppure uno per intervallo; il risultato è uno ZIP | Intervalli, es. `1-3, 4-6, 7-` (vuoto = tutto il documento); pagine per file, se non ci sono intervalli |
 | **Estrai pagine** | Un nuovo PDF con solo le pagine scelte | Pagine, es. `1-3, 5, 8-` |
 | **Togli pagine** | Lo stesso PDF senza le pagine scelte | Pagine |
 | **Ruota PDF** | Ruota tutte le pagine o solo alcune | 90° in senso orario, 180°, 90° in senso antiorario; pagine (vuoto = tutte) |
-| **Comprimi PDF** | Ricomprime le immagini con Ghostscript. Se il risultato non è più piccolo, ricevi l'originale | Bassa (qualità di stampa), media, alta (file più piccolo) |
-| **OCR PDF** | Aggiunge il testo riconosciuto sotto le immagini delle pagine (OCRmyPDF + Tesseract): le scansioni diventano ricercabili e copiabili | Lingue (di base `ita+eng`); rifare l'OCR sulle pagine che hanno già testo |
+| **Comprimi PDF** | Ricomprime le immagini con Ghostscript. Se il risultato non è più piccolo, ricevi l'originale | Bassa (qualità di stampa), media, alta (file più piccolo); scala di grigi |
+| **OCR PDF** | Aggiunge il testo riconosciuto sotto le immagini delle pagine (OCRmyPDF + Tesseract): le scansioni diventano ricercabili e copiabili | Lingue (di base `ita+eng`); rifare l'OCR sulle pagine che hanno già testo; raddrizzare le pagine storte |
 | **Oscura PDF** | Toglie davvero parole, dati personali e zone: il testo e i pixel sotto i riquadri neri non ci sono più, non sono solo coperti | Parole o frasi, una per riga; indirizzi email, numeri di telefono, IBAN, codici fiscali, numeri di carte; zone disegnate sulla pagina; espressione regolare; togliere anche i metadati (attivo di base) |
-| **Firma PDF** | Mette l'immagine della tua firma sulla pagina. È un'immagine, non una firma digitale con certificato | Immagine (PNG, JPG o WebP); posizione disegnata sulla pagina (vuoto = in basso a destra nell'ultima pagina) |
+| **Firma PDF** | Mette l'immagine della tua firma sulla pagina. È un'immagine, non una firma digitale con certificato | Firma disegnata a mano, oppure un'immagine (PNG, JPG o WebP); posizione disegnata sulla pagina (vuoto = in basso a destra nell'ultima pagina) |
 | **Confronta PDF** | Le differenze tra due versioni, pagina per pagina: parole tolte e aggiunte, zone cambiate | Precisione, da 36 a 200 DPI (di base 72) |
+| **Riordina pagine** | Sposta, gira, ripeti o togli le pagine sulle miniature | Ordine, scritto anche a mano: `3, 1-2, 4r90` (`r90` = girata di 90°) |
+| **Formato e margini** | Porta tutte le pagine allo stesso formato, oppure toglie i margini | A4, A3, A5, Letter o Legal e margine; margini bianchi tolti da soli; margini precisi in millimetri |
+| **Più pagine per foglio** | 2, 4, 6, 8, 9 o 16 pagine per foglio, o un opuscolo da stampare fronte-retro e piegare | Pagine per foglio, carta, spazio tra le pagine |
+| **Numeri e filigrana** | Numeri di pagina, filigrana di testo o immagine, intestazione e piè di pagina | Posizione, formato, colore, opacità, inclinazione. Nei testi: `{n}` pagina, `{tot}` totale, `{date}` data, `{file}` nome |
+| **Annota PDF** | Evidenziatore, testo, note, riquadri, frecce e disegno a mano sulla pagina | Annotazioni che restano modificabili, oppure parte della pagina |
+| **Compila moduli** | Mostra i campi di un modulo PDF e li riempie | Campi bloccati dopo la compilazione |
+| **Proteggi PDF** | Password per aprirlo, con cifratura AES-256. Se la dimentichi il file non si apre più | Permessi di stampa, copia e modifica; password di proprietario |
+| **Sblocca PDF** | Toglie la password a un PDF che sai aprire | Password |
+| **Metadati PDF** | Cambia titolo, autore, argomento e parole chiave | Togliere metadati, allegati, script e testo nascosto |
+| **Ripara PDF** | Recupera un PDF danneggiato che non si apre | — |
+| **Immagini in PDF** | Più immagini (anche HEIC) in un solo PDF, una per pagina. Le foto girate vengono raddrizzate | Pagina grande come l'immagine o di un formato fisso; margine |
+| **Scanner** | Foto di documenti: trova i bordi del foglio, lo raddrizza e pulisce lo sfondo | A colori, scala di grigi, bianco e nero; carta |
+| **Estrai le immagini** | Le immagini originali del PDF, in uno ZIP | — |
+| **PDF in Xournal++** | Un file `.xopp` da annotare a mano | PDF come sfondo (in uno ZIP), oppure immagini in un solo file |
+| **PDF/A** | Il formato per conservare i documenti a lungo | OCR delle scansioni |
 
-Intervalli di pagine: `5` è una pagina, `1-3` un intervallo, `8-` dalla pagina 8 alla fine, separati da virgole. Con più file, tutti gli strumenti tranne Unisci e Confronta lavorano su ogni file con le stesse opzioni.
+Intervalli di pagine: `5` è una pagina, `1-3` un intervallo, `8-` dalla pagina 8 alla fine, separati da virgole. Con più file, tutti gli strumenti tranne Unisci, Confronta, Immagini in PDF e Scanner lavorano su ogni file con le stesse opzioni.
 
-**File riservati.** Oscura e Firma trattano file e opzioni come riservati: le opzioni (parole da togliere, firma) non vengono mai scritte nello stato del lavoro e vengono dimenticate quando finisce, il lavoro non sopravvive a un riavvio e il risultato viene cancellato **dopo il primo download**, oppure dopo un'ora. Conservalo quando lo scarichi: non si può scaricare una seconda volta.
+**File riservati.** Oscura, Firma, Proteggi, Sblocca e Compila moduli trattano file e opzioni come riservati: le opzioni (parole da togliere, firma, password, valori dei campi) non vengono mai scritte nello stato del lavoro e vengono dimenticate quando finisce, il lavoro non sopravvive a un riavvio e il risultato viene cancellato **dopo il primo download**, oppure dopo un'ora. Conservalo quando lo scarichi: non si può scaricare una seconda volta.
 
 Una scansione non ha testo da cercare: passala prima da OCR PDF, oppure disegna le zone. Se non viene trovato niente, il lavoro lo dice e il PDF contiene ancora tutto. Una scansione oscurata può diventare molto più grande dell'originale, perché le immagini delle pagine modificate vengono salvate di nuovo senza perdita: comprimila dopo.
 
@@ -337,6 +352,7 @@ curl -H "apikey: uconv_..." -F file=@relazione.docx -F target=pdf http://localho
 | `GET` | `/api/pdf` | Strumenti PDF disponibili e loro opzioni |
 | `POST` | `/api/pdf/info` | Pagine, dimensione e metadati di un PDF, subito |
 | `POST` | `/api/pdf/thumbs` | Miniature delle pagine, subito |
+| `POST` | `/api/pdf/fields` | Campi di un modulo PDF, subito |
 | `POST` | `/api/pdf/{tool}` | Avvia uno strumento PDF su uno o più PDF |
 | `GET` | `/api/jobs/{id}` | Stato di un lavoro |
 | `GET` | `/api/jobs/{id}/download` | Scarica il risultato |
@@ -540,11 +556,11 @@ Gli strumenti PDF disponibili con le loro opzioni (nome, tipo, valore predefinit
 
 ## `POST /api/pdf/{tool}`
 
-Avvia uno strumento PDF: `merge`, `split`, `extract`, `remove`, `rotate`, `compress`, `ocr`, `redact`, `sign` o `compare`. Richiesta `multipart/form-data` con:
+Avvia uno strumento PDF: `merge`, `split`, `extract`, `remove`, `rotate`, `compress`, `ocr`, `redact`, `sign`, `compare`, `organize`, `resize`, `nup`, `stamp`, `annotate`, `fill`, `protect`, `unlock`, `metadata`, `repair`, `images`, `scan`, `extract_images`, `xournal` o `pdfa`. Richiesta `multipart/form-data` con:
 
 | Campo | Strumenti | Descrizione |
 |---|---|---|
-| `files` | tutti | Un PDF; per `merge` da 2 a 50, ripetendo il campo nell'ordine voluto; per `compare` due, prima la versione vecchia |
+| `files` | tutti | Un PDF; per `merge` da 2 a 50, ripetendo il campo nell'ordine voluto; per `compare` due, prima la versione vecchia; per `images` e `scan` da 1 a 200. `merge` e `images` accettano PDF e immagini, `scan` solo immagini |
 | `pages` | `split`, `extract`, `remove`, `rotate` | Intervalli di pagine, es. `1-3, 5, 8-`; obbligatorio per `extract` e `remove` |
 | `angle` | `rotate` | `90` (predefinito), `180` o `270`, in senso orario |
 | `level` | `compress` | `low`, `medium` (predefinito) o `high` |
@@ -558,6 +574,16 @@ Avvia uno strumento PDF: `merge`, `split`, `extract`, `remove`, `rotate`, `compr
 | `image` | `sign` | Immagine della firma, fino a 20 MB; obbligatoria |
 | `area` | `sign` | Posizione, una sola zona nello stesso formato di `areas` |
 | `dpi` | `compare` | Precisione, da 36 a 200 (predefinito 72) |
+| `bookmarks` | `merge` | `true` (predefinito) aggiunge un segnalibro per ogni file |
+| `every` | `split` | Pagine per file, quando `pages` è vuoto (predefinito 1) |
+| `gray` | `compress` | `true` per la scala di grigi |
+| `deskew` | `ocr` | `true` per raddrizzare le pagine storte |
+| `order` | `organize` | Pagine nell'ordine finale, es. `3, 1-2, 4r90`; obbligatorio |
+| `password` | `protect`, `unlock` | Password; obbligatoria per `protect` |
+| `values` | `fill` | Valori dei campi, in JSON: `{"nome": "Mario", "accetto": true}`; i nomi vengono da `POST /api/pdf/fields` |
+| `marks` | `annotate` | Annotazioni, in JSON: `page` e `type` (`highlight`, `rect`, `text` con `box`; `note`, `arrow`, `ink` con `points`), più `color` e `text`. Coordinate come in `areas` |
+| `flatten` | `annotate`, `fill` | `true` per rendere annotazioni o campi parte della pagina |
+| altri | tutti | Le opzioni di `resize`, `nup`, `stamp`, `metadata`, `images`, `scan`, `xournal` e `pdfa` sono elencate, con valori e scelte, da `GET /api/pdf` |
 | `meta` | tutti | Testo libero restituito nello stato |
 | `callback_url` | tutti | Webhook chiamato alla fine del lavoro (vedi *Webhook*) |
 
@@ -570,16 +596,19 @@ curl -s -F files=@scansione.pdf -F lang=ita+eng http://localhost:8080/api/pdf/oc
 curl -s -F files=@contratto.pdf -F terms="Mario Rossi" -F iban=true http://localhost:8080/api/pdf/redact
 curl -s -F files=@contratto.pdf -F image=@firma.png http://localhost:8080/api/pdf/sign
 curl -s -F files=@vecchio.pdf -F files=@nuovo.pdf http://localhost:8080/api/pdf/compare
+curl -s -F files=@relazione.pdf -F order="3, 1-2" http://localhost:8080/api/pdf/organize
+curl -s -F files=@bozza.pdf -F numbers=true -F watermark=BOZZA http://localhost:8080/api/pdf/stamp
 ```
 
-Gli strumenti con `"sensitive": true` in `GET /api/pdf` (`redact` e `sign`) hanno `"once": true` nello stato del lavoro: il primo download cancella il lavoro e le chiamate successive rispondono `404`.
+Gli strumenti con `"sensitive": true` in `GET /api/pdf` (`redact`, `sign`, `protect`, `unlock` e `fill`) hanno `"once": true` nello stato del lavoro: il primo download cancella il lavoro e le chiamate successive rispondono `404`.
 
-## `POST /api/pdf/info` e `POST /api/pdf/thumbs`
+## `POST /api/pdf/info`, `POST /api/pdf/thumbs` e `POST /api/pdf/fields`
 
-Rispondono subito, senza creare un lavoro e senza aspettare la coda; il file viene cancellato appena la risposta è pronta. Entrambi ricevono il PDF nel campo `file`.
+Rispondono subito, senza creare un lavoro e senza aspettare la coda; il file viene cancellato appena la risposta è pronta. Tutti ricevono il PDF nel campo `file`.
 
 - `info`: pagine, protezione, dimensione della pagina, metadati e numero di campi del modulo.
 - `thumbs`: miniature JPEG. Campi: `first` (prima pagina, predefinito 1), `count` (predefinito 50, fino a 1000), `width` in pixel (predefinito 160, da 40 a 2000).
+- `fields`: campi di un modulo, con nome, tipo, pagina, valore e scelte.
 
 ## Esempio completo con curl
 
@@ -891,7 +920,7 @@ server/
     webpage.py      pagina web -> articolo pulito con le immagini incorporate
     transcribe.py   trascrizione con un servizio Whisper compatibile con OpenAI
     pdftools.py     strumenti PDF (unire, dividere, ruotare, comprimere, OCR...) e loro opzioni
-    pdfops.py       oscura, firma, confronta, informazioni e miniature, in un processo separato con limite di memoria
+    pdfops.py       le operazioni sui PDF fatte in Python, informazioni e miniature, in un processo separato con limite di memoria
     entrypoint.sh   prepara le cartelle di lavoro e avvia il server
     static/         pagina web (un solo file HTML, senza dipendenze esterne)
   docs/             questa documentazione (diventa /docs durante la build)

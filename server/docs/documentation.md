@@ -23,7 +23,7 @@ The project has three independent parts:
 - about **200 input extensions**;
 - more than **3,000 source → target combinations**;
 - **17 programs** (LibreOffice, FFmpeg, ImageMagick, Pandoc, Calibre, Poppler, Ghostscript, qpdf, OCRmyPDF with Tesseract, librsvg, LibRaw, img2pdf, pdf2docx, libarchive, 7-Zip, Xournal++, fontTools), plus data conversions written in Python;
-- **10 PDF tools**: merge, split, extract pages, remove pages, rotate, compress, OCR, redact, sign, compare;
+- **25 PDF tools**: pages (merge, split, reorder, size, several pages per sheet…), editing (signature, annotations, forms, watermark), security (redact, passwords, metadata, compare, repair), scanner, OCR and PDF/A;
 - a self-test that actually runs every combination for its sample files (more than 300 conversions).
 
 # Supported formats
@@ -277,24 +277,39 @@ Installing and sharing need **HTTPS** (or `localhost`): browsers do not enable t
 
 ## PDF tools
 
-The **PDF** filter shows the PDF tools. They work like the conversions (drag the files, press the button, download), but take options instead of a target format:
+The **PDF tools** part of the home page groups them in four blocks: Pages, Edit, Security, To and from PDF. They work like the conversions (drag the files, press the button, download), but take options instead of a target format:
 
 | Tool | What it does | Options |
 |---|---|---|
-| **Unisci PDF** (merge) | Several PDFs in one, in the order shown: the arrows change it | — |
-| **Dividi PDF** (split) | One PDF per page, or one per range; the result is a ZIP | Ranges, e.g. `1-3, 4-6, 7-` (empty = one file per page) |
+| **Unisci PDF** (merge) | Several PDFs and images in one PDF, in the order shown: the arrows change it. The documents' bookmarks are kept | One bookmark per file (on by default) |
+| **Dividi PDF** (split) | One PDF per page, or one per range; the result is a ZIP | Ranges, e.g. `1-3, 4-6, 7-` (empty = the whole document); pages per file, when there are no ranges |
 | **Estrai pagine** (extract) | A new PDF with only the chosen pages | Pages, e.g. `1-3, 5, 8-` |
 | **Togli pagine** (remove) | The same PDF without the chosen pages | Pages |
 | **Ruota PDF** (rotate) | Rotates all pages, or only some | 90° clockwise, 180°, 90° counter-clockwise; pages (empty = all) |
-| **Comprimi PDF** (compress) | Recompresses images with Ghostscript. If the result is not smaller, you get the original back | Low (print quality), medium, high (smallest file) |
-| **OCR PDF** | Adds the recognised text under the page images (OCRmyPDF + Tesseract): scans become searchable and copyable | Languages (default `ita+eng`); redo OCR on pages that already have text |
+| **Comprimi PDF** (compress) | Recompresses images with Ghostscript. If the result is not smaller, you get the original back | Low (print quality), medium, high (smallest file); greyscale |
+| **OCR PDF** | Adds the recognised text under the page images (OCRmyPDF + Tesseract): scans become searchable and copyable | Languages (default `ita+eng`); redo OCR on pages that already have text; straighten crooked pages |
 | **Oscura PDF** (redact) | Really removes words, personal data and areas: the text and the pixels under the black boxes are gone, not just covered | Words or phrases, one per line; email addresses, phone numbers, IBANs, Italian tax codes, card numbers; areas drawn on the page; regular expression; also remove the metadata (on by default) |
-| **Firma PDF** (sign) | Puts the image of your signature on the page. It is a picture, not a digital signature with a certificate | Image (PNG, JPG or WebP); position drawn on the page (empty = bottom right of the last page) |
+| **Firma PDF** (sign) | Puts the image of your signature on the page. It is a picture, not a digital signature with a certificate | Signature drawn by hand, or an image (PNG, JPG or WebP); position drawn on the page (empty = bottom right of the last page) |
 | **Confronta PDF** (compare) | The differences between two versions, page by page: words removed and added, changed areas | Precision, from 36 to 200 DPI (default 72) |
+| **Riordina pagine** (organize) | Move, turn, repeat or remove pages on their thumbnails | Order, which can also be typed: `3, 1-2, 4r90` (`r90` = turned by 90°) |
+| **Formato e margini** (resize) | Brings all pages to the same size, or removes the margins | A4, A3, A5, Letter or Legal and a margin; white margins found automatically; exact margins in millimetres |
+| **Più pagine per foglio** (nup) | 2, 4, 6, 8, 9 or 16 pages per sheet, or a booklet to print double-sided and fold | Pages per sheet, paper, space between pages |
+| **Numeri e filigrana** (stamp) | Page numbers, text or image watermark, header and footer | Position, format, colour, opacity, angle. In the texts: `{n}` page, `{tot}` total, `{date}` date, `{file}` name |
+| **Annota PDF** (annotate) | Highlighter, text, notes, boxes, arrows and freehand drawing on the page | Annotations that stay editable, or part of the page |
+| **Compila moduli** (fill) | Shows the fields of a PDF form and fills them in | Lock the fields afterwards |
+| **Proteggi PDF** (protect) | A password to open it, with AES-256 encryption. If you forget it, the file cannot be opened any more | Printing, copying and editing permissions; owner password |
+| **Sblocca PDF** (unlock) | Removes the password from a PDF you can open | Password |
+| **Metadati PDF** (metadata) | Changes title, author, subject and keywords | Remove metadata, attachments, scripts and hidden text |
+| **Ripara PDF** (repair) | Recovers a damaged PDF that does not open | — |
+| **Immagini in PDF** (images) | Several images (HEIC too) in one PDF, one per page. Rotated photos are straightened | Page as large as the image, or a fixed size; margin |
+| **Scanner** (scan) | Photos of documents: finds the edges of the sheet, straightens it and cleans the background | Colour, greyscale, black and white; paper |
+| **Estrai le immagini** (extract_images) | The original images of the PDF, in a ZIP | — |
+| **PDF in Xournal++** (xournal) | A `.xopp` file to annotate by hand | The PDF as background (in a ZIP), or images in a single file |
+| **PDF/A** (pdfa) | The format for keeping documents for a long time | OCR of scans |
 
-Page ranges: `5` is one page, `1-3` a range, `8-` from page 8 to the end, separated by commas. With several files, every tool except merge and compare runs once per file with the same options.
+Page ranges: `5` is one page, `1-3` a range, `8-` from page 8 to the end, separated by commas. With several files, every tool except merge, compare, images and scan runs once per file with the same options.
 
-**Private files.** Redact and sign treat files and options as private: the options (words to remove, signature) are never written to the job's state and are forgotten when the job ends, the job does not survive a restart, and the result is deleted **after the first download**, or after one hour. Save it when you download it: a second download is not possible.
+**Private files.** Redact, sign, protect, unlock and fill treat files and options as private: the options (words to remove, signature) are never written to the job's state and are forgotten when the job ends, the job does not survive a restart, and the result is deleted **after the first download**, or after one hour. Save it when you download it: a second download is not possible.
 
 A scan has no text to search: run OCR PDF first, or draw the areas. If nothing is found, the job says so and the PDF still contains everything. A redacted scan can be much larger than the original, because the images of the changed pages are saved again without loss: compress it afterwards.
 
@@ -341,6 +356,7 @@ curl -H "apikey: uconv_..." -F file=@report.docx -F target=pdf http://localhost:
 | `GET` | `/api/pdf` | Available PDF tools and their options |
 | `POST` | `/api/pdf/info` | Pages, size and metadata of a PDF, at once |
 | `POST` | `/api/pdf/thumbs` | Thumbnails of the pages, at once |
+| `POST` | `/api/pdf/fields` | Fields of a PDF form, at once |
 | `POST` | `/api/pdf/{tool}` | Start a PDF tool on one or more PDFs |
 | `GET` | `/api/jobs/{id}` | Job status |
 | `GET` | `/api/jobs/{id}/download` | Download the result |
@@ -546,11 +562,11 @@ The available PDF tools with their options (name, type, default, choices), in th
 
 ## `POST /api/pdf/{tool}`
 
-Starts a PDF tool: `merge`, `split`, `extract`, `remove`, `rotate`, `compress`, `ocr`, `redact`, `sign` or `compare`. A `multipart/form-data` request with:
+Starts a PDF tool: `merge`, `split`, `extract`, `remove`, `rotate`, `compress`, `ocr`, `redact`, `sign`, `compare`, `organize`, `resize`, `nup`, `stamp`, `annotate`, `fill`, `protect`, `unlock`, `metadata`, `repair`, `images`, `scan`, `extract_images`, `xournal` or `pdfa`. A `multipart/form-data` request with:
 
 | Field | Tools | Description |
 |---|---|---|
-| `files` | all | One PDF; for `merge` from 2 to 50, repeating the field in the desired order; for `compare` two, the old version first |
+| `files` | all | One PDF; for `merge` from 2 to 50, repeating the field in the desired order; for `compare` two, the old version first; for `images` and `scan` from 1 to 200. `merge` and `images` accept PDFs and images, `scan` only images |
 | `pages` | `split`, `extract`, `remove`, `rotate` | Page ranges, e.g. `1-3, 5, 8-`; required for `extract` and `remove` |
 | `angle` | `rotate` | `90` (default), `180` or `270`, clockwise |
 | `level` | `compress` | `low`, `medium` (default) or `high` |
@@ -564,6 +580,16 @@ Starts a PDF tool: `merge`, `split`, `extract`, `remove`, `rotate`, `compress`, 
 | `image` | `sign` | Image of the signature, up to 20 MB; required |
 | `area` | `sign` | Position, one area in the same format as `areas` |
 | `dpi` | `compare` | Precision, from 36 to 200 (default 72) |
+| `bookmarks` | `merge` | `true` (default) adds one bookmark per file |
+| `every` | `split` | Pages per file, when `pages` is empty (default 1) |
+| `gray` | `compress` | `true` for greyscale |
+| `deskew` | `ocr` | `true` to straighten crooked pages |
+| `order` | `organize` | Pages in the final order, e.g. `3, 1-2, 4r90`; required |
+| `password` | `protect`, `unlock` | Password; required for `protect` |
+| `values` | `fill` | Field values, as JSON: `{"name": "Mario", "agree": true}`; the names come from `POST /api/pdf/fields` |
+| `marks` | `annotate` | Annotations, as JSON: `page` and `type` (`highlight`, `rect`, `text` with `box`; `note`, `arrow`, `ink` with `points`), plus `color` and `text`. Coordinates as in `areas` |
+| `flatten` | `annotate`, `fill` | `true` to make annotations or fields part of the page |
+| others | all | The options of `resize`, `nup`, `stamp`, `metadata`, `images`, `scan`, `xournal` and `pdfa` are listed, with values and choices, by `GET /api/pdf` |
 | `meta` | all | Free text returned in the status |
 | `callback_url` | all | Webhook called when the job ends (see *Webhooks*) |
 
@@ -576,16 +602,19 @@ curl -s -F files=@scan.pdf -F lang=ita+eng http://localhost:8080/api/pdf/ocr
 curl -s -F files=@contract.pdf -F terms="Mario Rossi" -F iban=true http://localhost:8080/api/pdf/redact
 curl -s -F files=@contract.pdf -F image=@signature.png http://localhost:8080/api/pdf/sign
 curl -s -F files=@old.pdf -F files=@new.pdf http://localhost:8080/api/pdf/compare
+curl -s -F files=@report.pdf -F order="3, 1-2" http://localhost:8080/api/pdf/organize
+curl -s -F files=@draft.pdf -F numbers=true -F watermark=DRAFT http://localhost:8080/api/pdf/stamp
 ```
 
-Tools with `"sensitive": true` in `GET /api/pdf` (`redact` and `sign`) have `"once": true` in the job status: the first download deletes the job, and later calls return `404`.
+Tools with `"sensitive": true` in `GET /api/pdf` (`redact`, `sign`, `protect`, `unlock` and `fill`) have `"once": true` in the job status: the first download deletes the job, and later calls return `404`.
 
-## `POST /api/pdf/info` and `POST /api/pdf/thumbs`
+## `POST /api/pdf/info`, `POST /api/pdf/thumbs` and `POST /api/pdf/fields`
 
 They answer at once, without a job and without waiting in the queue; the file is deleted as soon as the answer is ready. Both take the PDF in the `file` field.
 
 - `info`: pages, protection, page size, metadata and number of form fields.
 - `thumbs`: JPEG thumbnails. Fields: `first` (first page, default 1), `count` (default 50, up to 1000), `width` in pixels (default 160, from 40 to 2000).
+- `fields`: the fields of a form, with name, type, page, value and choices.
 
 ## Complete example with curl
 
@@ -897,7 +926,7 @@ server/
     webpage.py      web page -> clean article with embedded images
     transcribe.py   transcription with an OpenAI-compatible Whisper service
     pdftools.py     PDF tools (merge, split, rotate, compress, OCR...) and their options
-    pdfops.py       redact, sign, compare, information and thumbnails, run in a separate process with a memory limit
+    pdfops.py       the PDF operations written in Python, information and thumbnails, run in a separate process with a memory limit
     entrypoint.sh   prepares the working folders and starts the server
     static/         web page (a single HTML file, no external dependencies)
   docs/             this documentation (the Italian file becomes /docs at build time)
