@@ -5,6 +5,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.8.1] - 2026-12-25
+
+### Security
+- **Pillow 13.0.0** in place of Debian's 11.1.0, which does not have the latest fixes yet: memory errors with crafted
+  JPEG and TIFF files, some of them critical.
+- **python-multipart 0.0.37**: denial of service with crafted uploads.
+- The image is rebuilt with the latest Debian security updates.
+
+### Changed
+- PyMuPDF and OpenCV are pinned, so the monthly rebuild cannot change them by surprise.
+
 ## [2.8.0] - 2026-12-20
 
 ### Changed
@@ -253,7 +264,8 @@ All notable changes to this project are documented here. The format follows
 First public release: about 200 formats and more than 3,000 combinations with chained conversions, web page,
 JSON API, Nextcloud app "Converti in" and automatic PDFs for Nextcloud.
 
-[Unreleased]: https://github.com/EmaLau/universal-converter/compare/v2.8.0...HEAD
+[Unreleased]: https://github.com/EmaLau/universal-converter/compare/v2.8.1...HEAD
+[2.8.1]: https://github.com/EmaLau/universal-converter/compare/v2.8.0...v2.8.1
 [2.8.0]: https://github.com/EmaLau/universal-converter/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/EmaLau/universal-converter/compare/v2.6.3...v2.7.0
 [2.6.3]: https://github.com/EmaLau/universal-converter/compare/v2.6.2...v2.6.3
