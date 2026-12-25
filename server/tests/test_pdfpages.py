@@ -242,6 +242,27 @@ def test_form(client, tmp_path):
     assert "questi nomi" in failed(client, start(client, "fill", [form()], {"values": '{"altro": "x"}'}))
 
 
+def test_form_choices_in_the_parent_field(client):
+    """Nome e scelte nel campo padre, l'aspetto nel figlio: molti moduli sono fatti cosi'."""
+    with pikepdf.open(io.BytesIO(form())) as p:
+        for i, w in enumerate(p.pages[0].Annots):
+            if "/Opt" in w:
+                keep = {k: w[k] for k in ("/T", "/FT", "/Ff", "/DA") if k in w}
+                for k in (*keep, "/Opt"):
+                    del w[k]
+                pairs = pikepdf.Array([pikepdf.Array([pikepdf.String(a), pikepdf.String(b)]) for a, b in (("RM", "Roma"), ("MI", "Milano"))])
+                w["/Parent"] = p.make_indirect(pikepdf.Dictionary({**keep, "/Opt": pairs, "/Kids": pikepdf.Array([w])}))
+                fields = p.Root.AcroForm.Fields
+                fields[i] = w["/Parent"]
+        b = io.BytesIO()
+        p.save(b)
+    rows = client.post("/api/pdf/fields", files={"file": ("m.pdf", b.getvalue())}).json()["fields"]
+    assert [r["options"] for r in rows if r["type"] == "ComboBox"] == [["Roma", "Milano"]]
+    _, out = done(client, start(client, "fill", [b.getvalue()], {"values": json.dumps({"città": "Milano"}), "flatten": "true"}))
+    with fitz.open("pdf", out) as d:
+        assert "Milano" in d[0].get_text()
+
+
 @pytest.mark.parametrize("rotation", [0, 90])
 def test_annotate(client, rotation):
     marks = [{"page": 1, "type": "highlight", "box": [0, 0, 1, 1]}, {"page": 1, "type": "rect", "box": [.1, .1, .3, .3], "color": "#ff0000"},

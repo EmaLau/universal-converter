@@ -585,10 +585,32 @@ def nup(inputs: list[str], out: str, opts: dict) -> dict:
 CHECKS = (fitz.PDF_WIDGET_TYPE_CHECKBOX, fitz.PDF_WIDGET_TYPE_RADIOBUTTON)
 
 
+MENUS = (fitz.PDF_WIDGET_TYPE_COMBOBOX, fitz.PDF_WIDGET_TYPE_LISTBOX)
+
+
+def field_choices(path: str, xrefs: list[int]) -> dict[int, list[str]]:
+    """Le scelte dei menu, come le legge chi compila. PyMuPDF 1.26 le perde quando stanno nel campo padre."""
+    if not xrefs:
+        return {}
+    import pikepdf
+    out = {}
+    try:
+        with pikepdf.open(path) as pdf:
+            for x in xrefs:
+                node, depth = pdf.get_object(x, 0), 0
+                while "/Opt" not in node and "/Parent" in node and depth < 32:
+                    node, depth = node["/Parent"], depth + 1
+                out[x] = [str(c[1] if isinstance(c, pikepdf.Array) else c) for c in node.get("/Opt", [])]
+    except (pikepdf.PdfError, ValueError, TypeError, IndexError):
+        pass  # modulo rovinato: i menu restano vuoti, gli altri campi si compilano
+    return out
+
+
 def fields(inputs: list[str], out: str, opts: dict) -> dict:
     with open_pdf(inputs[0]) as doc:
+        menus = field_choices(inputs[0], [w.xref for p in doc for w in p.widgets() if w.field_type in MENUS])
         return {"fields": [{"name": w.field_name, "label": w.field_label or w.field_name, "type": w.field_type_string,
-                            "value": w.field_value, "options": [c[1] if isinstance(c, (list, tuple)) else c for c in w.choice_values or []],
+                            "value": w.field_value, "options": menus.get(w.xref, []),
                             "page": page.number + 1, "on": w.on_state() if w.field_type in CHECKS else None}
                            for page in doc for w in page.widgets()]}
 
