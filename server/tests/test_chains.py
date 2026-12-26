@@ -386,6 +386,20 @@ def test_magic_folder(tmp_path, cloud):
     assert f"{root}/Timbra/.nascosto.pdf" in t and f"{root}/Timbra/rotto.pdf" not in t
 
 
+def test_magic_folder_of_a_chain_with_a_slash_in_its_name(tmp_path, cloud):
+    """Le catene predefinite ("Archivio (OCR + PDF/A)") non passano da _name: la "/" non deve finire nel percorso."""
+    srv, url = cloud
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "chains.json").write_text(json.dumps({"chains": [
+        {"id": "1", "name": "Archivio (OCR + PDF/A)", "steps": [STAMP], "magic": True}]}))
+    folder = "Strumenti/Città/Archivio (OCR + PDF A)"
+    srv.tree.update({"Strumenti": None, "Strumenti/Città": None, folder: None, f"{folder}/a.txt": b"uno"})
+    with TestClient(magic_app(tmp_path, url)) as c:
+        until(lambda: c.get("/admin/api/chains").json()["magic"]["stats"]["last_run"])
+        stats = c.get("/admin/api/chains").json()["magic"]["stats"]
+    assert stats["last_error"] is None and stats["processed"] == 1 and f"{folder}/Fatti/a.pdf" in srv.tree
+
+
 def test_magic_folder_does_not_repeat_a_file_it_cannot_move(tmp_path, cloud):
     srv, url = cloud
     app = magic_app(tmp_path, url, magic_lang="en")

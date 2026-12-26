@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from . import i18n
-from .chains import ChainError, ChainStore, free_name
+from .chains import ChainError, ChainStore, folder_name, free_name
 from .config import Settings
 from .formats import ext_of, stem_of
 from .jobs import JobError, LocalUpload
@@ -116,7 +116,7 @@ class MagicFolder:
         for i in range(1, len(parts) + 1):  # anche le cartelle intermedie, es. "Strumenti/Convertitore"
             await do(self.dav.mkdir, "/".join(parts[:i]))
         for c in active:
-            folder = f"{self.root}/{c['name']}"
+            folder = f"{self.root}/{folder_name(c['name'])}"  # le catene predefinite possono avere una "/" nel nome
             await do(self.dav.mkdir, folder)
             files = [(n, size) for n, is_dir, size in await do(self.dav.listdir, folder)
                      if not is_dir and size and not n.startswith((".", "~$")) and not n.lower().endswith(TEMPORARY)]

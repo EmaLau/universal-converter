@@ -49,6 +49,11 @@ class ChainError(ValueError):
         self.status = status
 
 
+def folder_name(name) -> str:
+    """Nome senza i caratteri che una cartella di Nextcloud non accetta ("PDF/A" -> "PDF A")."""
+    return re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", str(name or "")).strip(" .")[:60].strip(" .")
+
+
 def _text(value) -> str:
     """Valore JSON di un'opzione come lo manderebbe un modulo web ("" = no)."""
     if isinstance(value, bool):
@@ -142,7 +147,7 @@ class ChainStore:
 
     def _name(self, name, skip: str = "") -> str:
         """Il nome e' anche quello della cartella in Nextcloud."""
-        name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", str(name or "")).strip(" .")[:60].strip(" .")
+        name = folder_name(name)
         if not name:
             raise ChainError("Dai un nome alla catena")
         if any(c["name"].lower() == name.lower() and c["id"] != skip for c in self.items):

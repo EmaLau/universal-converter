@@ -3,6 +3,12 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [3.0.1] - 2026-12-26
+
+### Fixed
+- **Magic folder**: turning it on for the ready-made chain *Archive (OCR + PDF/A)* stopped the magic folder of every
+  chain, because of the "/" in its name (error 409 from Nextcloud). Its folder is now called *Archivio (OCR + PDF A)*.
+
 ## [3.0.0] - 2026-12-26
 
 ### Added
@@ -308,7 +314,8 @@ All notable changes to this project are documented here. The format follows
 First public release: about 200 formats and more than 3,000 combinations with chained conversions, web page,
 JSON API, Nextcloud app "Converti in" and automatic PDFs for Nextcloud.
 
-[Unreleased]: https://github.com/EmaLau/universal-converter/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/EmaLau/universal-converter/compare/v3.0.1...HEAD
+[3.0.1]: https://github.com/EmaLau/universal-converter/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/EmaLau/universal-converter/compare/v2.8.1...v3.0.0
 [2.8.1]: https://github.com/EmaLau/universal-converter/compare/v2.8.0...v2.8.1
 [2.8.0]: https://github.com/EmaLau/universal-converter/compare/v2.7.0...v2.8.0
