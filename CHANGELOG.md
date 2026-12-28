@@ -3,6 +3,12 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+- PyMuPDF 1.26.7 for the PDF tools: 1.26.5 has a path traversal in its command line (`get`), which the converter does
+  not use. The results of the PDF tools are unchanged.
+
 ## [3.0.1] - 2026-12-26
 
 ### Fixed

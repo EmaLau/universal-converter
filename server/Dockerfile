@@ -20,7 +20,7 @@ RUN pandoc /docs/documentazione.md --standalone --section-divs --toc --toc-depth
 
 FROM debian:trixie-slim
 
-# Due versioni di PyMuPDF: pdf2docx vuole la 2.x; gli strumenti PDF (pdfops.py) la 1.26.5 in /opt/pdfops, perche' con la
+# Due versioni di PyMuPDF: pdf2docx vuole la 2.x; gli strumenti PDF (pdfops.py) la 1.26.7 in /opt/pdfops, perche' con la
 # 2.2 le parole che restano dopo un oscuramento si spostano. Prima di cambiarle: selftest.py e confronto delle pagine.
 LABEL org.opencontainers.image.title="Universal Converter" \
       org.opencontainers.image.description="Self-hosted file converter and PDF tools: ~200 formats, JSON API, Nextcloud app" \
@@ -42,7 +42,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       fonts-crosextra-carlito fonts-crosextra-caladea fonts-noto-core \
       fonts-urw-base35 fonts-adf-gillius fonts-ebgaramond fonts-open-sans; fi \
     && pip3 install --no-cache-dir --break-system-packages pymupdf==2.2 opencv-python-headless==5.1.0.95 pdf2docx==0.5.8 python-pptx==1.0.2 readability-lxml==0.9 extract-msg==0.58.2 python-multipart==0.0.37 pillow==13.0.0 pi-heif==1.4.0 \
-    && pip3 install --no-cache-dir --no-deps --target /opt/pdfops pymupdf==1.26.5 \
+    && pip3 install --no-cache-dir --no-deps --target /opt/pdfops pymupdf==1.26.7 \
     && rm -rf /var/lib/apt/lists/* /root/.cache
 
 ARG UID=1000
