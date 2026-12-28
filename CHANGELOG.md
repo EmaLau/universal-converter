@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [3.0.2] - 2026-12-28
 
 ### Security
 - PyMuPDF 1.26.7 for the PDF tools: 1.26.5 has a path traversal in its command line (`get`), which the converter does
@@ -320,7 +320,8 @@ All notable changes to this project are documented here. The format follows
 First public release: about 200 formats and more than 3,000 combinations with chained conversions, web page,
 JSON API, Nextcloud app "Converti in" and automatic PDFs for Nextcloud.
 
-[Unreleased]: https://github.com/EmaLau/universal-converter/compare/v3.0.1...HEAD
+[Unreleased]: https://github.com/EmaLau/universal-converter/compare/v3.0.2...HEAD
+[3.0.2]: https://github.com/EmaLau/universal-converter/compare/v3.0.1...v3.0.2
 [3.0.1]: https://github.com/EmaLau/universal-converter/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/EmaLau/universal-converter/compare/v2.8.1...v3.0.0
 [2.8.1]: https://github.com/EmaLau/universal-converter/compare/v2.8.0...v2.8.1
